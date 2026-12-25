@@ -67,12 +67,36 @@ void _expectSameContent(FinanceData actual, FinanceData expected) {
   List<TransactionItem> byId(FinanceData data) =>
       [...data.transactions]..sort((a, b) => a.id!.compareTo(b.id!));
   expect(byId(actual), byId(expected));
+  expect(byId(actual).map((t) => t.transferPartnerId),
+      byId(expected).map((t) => t.transferPartnerId));
   expect(actual.goals, unorderedEquals(expected.goals));
   expect(actual.categories, unorderedEquals(expected.categories));
   // Waktu pembuatan dompet yang baru ditambahkan boleh berbeda
   (int?, String, String, int) essence(WalletItem w) =>
       (w.id, w.name, w.ledger, w.initialBalance);
   expect(actual.wallets.map(essence), expected.wallets.map(essence));
+}
+
+/// Database menyimpan waktu dunia, sedangkan berkas cadangan menyimpan jam
+/// setempat. Contoh datanya dibuat di WIB, jadi keduanya hanya sama jika waktu
+/// di database dibaca sebagai WIB, di mana pun tes ini dijalankan.
+FinanceData _inWib(FinanceData data) {
+  DateTime wib(DateTime time) {
+    final t = time.toUtc().add(const Duration(hours: 7));
+    return DateTime(t.year, t.month, t.day, t.hour, t.minute, t.second);
+  }
+
+  return FinanceData(
+    wallets: data.wallets,
+    categories: data.categories,
+    goals: [
+      for (final g in data.goals)
+        g.copyWith(deadline: g.deadline == null ? null : wib(g.deadline!)),
+    ],
+    transactions: [
+      for (final t in data.transactions) t.copyWith(date: wib(t.date)),
+    ],
+  );
 }
 
 Future<BackupService> _backupService(
@@ -182,7 +206,7 @@ void main() {
         // Jalur cadangan harus menghasilkan data yang sama
         final viaBackup = await BackupService.read(
             File('$_oldVersions/$version.json').readAsBytesSync());
-        _expectSameContent(upgraded, viaBackup.data);
+        _expectSameContent(_inWib(upgraded), viaBackup.data);
 
         // Dibuka lagi tidak mengubah apa pun
         final bytes = file.readAsBytesSync();

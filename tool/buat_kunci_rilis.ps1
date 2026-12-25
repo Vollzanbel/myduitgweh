@@ -21,7 +21,6 @@ function New-ReleaseKey {
         [Security.Cryptography.RSASignaturePadding]::Pkcs1)
     $now = [DateTimeOffset]::UtcNow
     $certificate = $request.CreateSelfSigned($now.AddDays(-1), $now.AddYears(50))
-    $certificate.FriendlyName = 'myduitgweh'
     $key = $certificate.Export('Pfx', $password)
 
     New-Item -ItemType Directory -Force $Folder | Out-Null
