@@ -4,7 +4,16 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+// Kunci tanda tangan aplikasi. Berkas ini dibuat GitHub Actions dari Secrets dan
+// tidak boleh masuk ke git. Lihat docs/PANDUAN_RILIS.md.
+def releaseKeyFile = rootProject.file("key.properties")
+def releaseKey = new Properties()
+if (releaseKeyFile.exists()) {
+    releaseKeyFile.withInputStream { releaseKey.load(it) }
+}
+
 android {
+    // Nama paket kode Kotlin, tidak harus sama dengan applicationId
     namespace = "com.myduitgweh.app"
     compileSdk = 35
     ndkVersion = flutter.ndkVersion
@@ -19,18 +28,43 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.myduitgweh.app"
-        minSdk = 21
+        // Identitas aplikasi di HP. JANGAN DIUBAH LAGI: Android menganggap id
+        // lain sebagai aplikasi lain dengan data kosong.
+        // Sampai v1.1.0 idnya com.myduitgweh.app, tetapi setiap APK memakai tanda
+        // tangan berbeda sehingga tidak ada yang bisa diperbarui.
+        applicationId = "com.myduitgweh.android"
+        manifestPlaceholders["appLabel"] = "MyDuitGweh"
+        minSdk = flutter.minSdkVersion
         targetSdk = 35
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        release {
+            if (releaseKeyFile.exists()) {
+                storeFile = rootProject.file(releaseKey["storeFile"])
+                storePassword = releaseKey["password"]
+                keyAlias = releaseKey["keyAlias"]
+                keyPassword = releaseKey["password"]
+            }
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig = signingConfigs.debug
+            signingConfig = signingConfigs.release
             minifyEnabled false
             shrinkResources false
+        }
+        // Tanpa kunci tetap, APK tidak akan pernah bisa memperbarui aplikasi yang
+        // terpasang. Hasilnya dijadikan aplikasi terpisah agar data asli aman.
+        configureEach { buildType ->
+            if (buildType.name != "release" || !releaseKeyFile.exists()) {
+                buildType.signingConfig = signingConfigs.debug
+                buildType.applicationIdSuffix = ".uji"
+                buildType.manifestPlaceholders["appLabel"] = "MyDuitGweh Uji"
+            }
         }
     }
 }

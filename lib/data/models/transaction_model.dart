@@ -25,6 +25,14 @@ class TransactionItem {
     required this.createdAt,
   });
 
+  /// Apakah transaksi ini dihitung sebagai pemasukan atau pengeluaran [ledger].
+  ///
+  /// Duit yang hanya pindah antar-Duit bukan pemasukan atau pengeluaran, jadi
+  /// tidak dihitung saat semua Duit dilihat sekaligus (null atau 'all').
+  bool countsFor(String? ledger) => ledger == null || ledger == 'all'
+      ? transferPartnerId == null
+      : this.ledger == ledger;
+
   TransactionItem copyWith({
     int? id,
     String? type,

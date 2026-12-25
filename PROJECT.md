@@ -26,8 +26,12 @@ lib/
   main.dart
   app.dart
   core/
-    theme/
     constants/
+    models/
+    providers/
+    routes/
+    services/      (cadangan, salinan otomatis, PIN)
+    theme/
     utils/
     widgets/
   data/
@@ -35,6 +39,14 @@ lib/
     models/
     repositories/
   features/
+    splash/
+      presentation/
+    onboarding/
+      presentation/
+    security/
+      presentation/
+    backup/
+      presentation/
     home/
       presentation/
       providers/
@@ -56,8 +68,12 @@ lib/
 assets/
   images/
   icons/
+  fonts/
   mockups/
 test/
+  fixtures/        (contoh data dari setiap versi lama)
+tool/              (kunci rilis dan pemeriksaan APK)
+docs/
 ```
 
 ---
@@ -91,10 +107,11 @@ Mengusung art style **Neo-Brutalisme / Crisp Paper-Grid Dashboard** yang tegas, 
 10. Tidak memakai nama merek komersial (gunakan nama generik: Bank, E-Wallet, Tunai) dan sediakan opsi "Lainnya" di setiap pilihan.
 11. Dialog tanpa opsi tidak menampilkan dropdown (tampilkan label biasa jika hanya 1 opsi).
 12. Alur PIN memiliki 2 pertanyaan pemulihan & konfirmasi hapus data ketik "HAPUS" untuk Reset Total.
-13. ATURAN FORMAT CADANGAN (BACKUP): Setiap kali struktur data berubah (menambah, menghapus, atau mengganti kolom), `backupVersion` di `core/constants/backup_constants.dart` wajib dinaikkan (+1) dan fungsi migrasinya ditambahkan di `BackupService` agar berkas cadangan versi lama selalu aman dipulihkan. Simpan 1 contoh berkas cadangan per versi di folder `test/fixtures/` untuk uji ketahanan.
+13. ATURAN FORMAT CADANGAN (BACKUP): Setiap kali struktur data berubah (menambah, menghapus, atau mengganti kolom), `backupVersion` di `core/constants/backup_constants.dart` wajib dinaikkan (+1) dan `BackupParser` harus tetap bisa membaca berkas dari semua versi sebelumnya. Simpan 1 contoh berkas cadangan dan database per versi di folder `test/fixtures/versi_lama/` untuk uji ketahanan.
 14. Label tampilan untuk buku kas pertama adalah "Utama" (Duit Utama / Saldo Duit Utama), menggantikan nama sebelumnya ("Harian"). Kunci internal data tetap 'daily' demi kompatibilitas database dan cadangan.
-15. Aplikasi tidak memakai konsep akun yang dipilih pengguna. Setiap duit punya satu dompet internal otomatis. Form tidak boleh bergantung pada prasyarat di layar lain. (schemaVersion: 6, backupVersion: 3).
+15. Aplikasi tidak memakai konsep akun yang dipilih pengguna. Setiap duit punya satu dompet internal otomatis. Form tidak boleh bergantung pada prasyarat di layar lain.
 16. Setiap migrasi database atau seed baru dilarang menimpa data buatan pengguna (kategori kustom, transaksi, target). Kategori kustom wajib diberi warna fallback dari palet konstan terpusat, bukan abu-abu mati. (schemaVersion: 8, backupVersion: 3).
 17. Komponen riwayat transaksi wajib terpadu memakai komponen standar (`TransactionListItem`) dengan ikon kategori berwarna cerah, format nominal jelas (+ hijau / - merah), dan alur hapus atomik dengan dialog konfirmasi dampak saldo.
 18. Setiap fitur baru atau perbaikan wajib lulus checklist QA manual (`docs/QA_CHECKLIST.md`) selain lolos uji otomatis `flutter test` dan `flutter analyze`.
 19. Setiap akhir tahap yang lulus analyze dan test: naikkan versi jika ada perubahan perilaku, perbarui CHANGELOG, commit, dan push.
+20. `applicationId` (`com.myduitgweh.android`) dan kunci rilis tidak boleh diganti. Jika salah satunya berubah, Android menolak pembaruan dan data pengguna harus dipindahkan lagi. APK hanya dibangun dan dirilis lewat GitHub Actions (`docs/PANDUAN_RILIS.md`).

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cadangan sistem untuk Android 11 ke bawah. Lihat juga data_extraction_rules.xml. -->
+<full-backup-content>
+    <include domain="root" path="app_flutter/myduitgweh.sqlite" requireFlags="clientSideEncryption"/>
+    <include domain="root" path="app_flutter/myduitgweh.sqlite-journal" requireFlags="clientSideEncryption"/>
+    <include domain="sharedpref" path="FlutterSharedPreferences.xml" requireFlags="clientSideEncryption"/>
+</full-backup-content>

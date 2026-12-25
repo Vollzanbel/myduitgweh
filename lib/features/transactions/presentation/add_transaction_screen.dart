@@ -8,8 +8,11 @@ import '../../../core/constants/category_constants.dart';
 import '../../../core/models/duit_type.dart';
 import '../../../core/providers/app_state_provider.dart';
 import '../../../core/utils/currency_input_formatter.dart';
+import '../../../core/utils/date_picker.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/icon_helper.dart';
+import '../../../core/utils/name_length_formatter.dart';
+import '../../../core/utils/save_action.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/models/category_model.dart';
 import '../../../data/models/saving_goal_model.dart';
@@ -36,6 +39,7 @@ class AddTransactionScreen extends ConsumerStatefulWidget {
 class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   Future<void> _showAddCustomCategoryDialog() async {
     final catNameCtrl = TextEditingController();
+    final saving = SaveAction();
     String? errorText;
 
     await showDialog(
@@ -57,6 +61,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 TextField(
                   controller: catNameCtrl,
                   autofocus: true,
+                  inputFormatters: [
+                    NameLengthFormatter(NameLengthFormatter.category),
+                  ],
                   decoration: InputDecoration(
                     hintText: 'Nama kategori...',
                     errorText: errorText,
@@ -80,20 +87,20 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
 
                   final catRepo = ref.read(categoryRepositoryProvider);
                   final fallbackHex = CategoryConstants.getFallbackColorHex(name);
-                  final newId = await catRepo.insertCategory(
-                    CategoryItem(
-                      name: name,
-                      icon: 'star_rounded',
-                      colorHex: fallbackHex,
-                      type: _type,
-                      ledger: _ledger,
-                    ),
-                  );
-
-                  setState(() {
-                    _selectedCategoryId = newId;
+                  final isSaved = await saving.run(ctx, () async {
+                    _selectedCategoryId = await catRepo.insertCategory(
+                      CategoryItem(
+                        name: name,
+                        icon: 'star_rounded',
+                        colorHex: fallbackHex,
+                        type: _type,
+                        ledger: _ledger,
+                      ),
+                    );
                   });
+                  if (!isSaved) return;
 
+                  if (mounted) setState(() {});
                   if (ctx.mounted) Navigator.pop(ctx);
                 },
                 child: const Text('Simpan'),
@@ -108,6 +115,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   Future<void> _showQuickAddGoalDialog() async {
     final titleCtrl = TextEditingController();
     final targetCtrl = TextEditingController();
+    final saving = SaveAction();
     String? errorText;
 
     await showDialog(
@@ -133,6 +141,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 const SizedBox(height: 6),
                 TextField(
                   controller: titleCtrl,
+                  inputFormatters: [
+                    NameLengthFormatter(NameLengthFormatter.goal),
+                  ],
                   decoration: InputDecoration(
                     hintText: 'Misal: Beli Laptop',
                     errorText: errorText,
@@ -172,21 +183,20 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                   }
 
                   final goalRepo = ref.read(savingGoalRepositoryProvider);
-                  final newId = await goalRepo.insertSavingGoal(
-                    SavingGoalItem(
-                      name: title,
-                      targetAmount: target,
-                      currentAmount: 0,
-                      walletId: 1,
-                      icon: 'stars_rounded',
-                    ),
-                  );
-
-                  setState(() {
-                    _selectedGoalId = newId;
-                    _errorMessage = null;
+                  final isSaved = await saving.run(ctx, () async {
+                    _selectedGoalId = await goalRepo.insertSavingGoal(
+                      SavingGoalItem(
+                        name: title,
+                        targetAmount: target,
+                        currentAmount: 0,
+                        walletId: 1,
+                        icon: 'stars_rounded',
+                      ),
+                    );
                   });
+                  if (!isSaved) return;
 
+                  if (mounted) setState(() => _errorMessage = null);
                   if (ctx.mounted) Navigator.pop(ctx);
                 },
                 child: const Text('Simpan'),
@@ -208,6 +218,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   int? _selectedGoalId;
   bool _deductFromWallet = false;
   String? _errorMessage;
+  final _saving = SaveAction();
 
   /// Selesai setelah Duit sumber dari setoran yang diedit termuat.
   Future<void>? _depositSourceLoad;
@@ -305,8 +316,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
+    final picked = await pickDate(
+      context,
       initialDate: _selectedDate,
       firstDate: DateTime(2020),
       lastDate: DateTime(now.year + 5),
@@ -319,142 +330,133 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     }
   }
 
-  Future<void> _saveTransaction() async {
-    await _depositSourceLoad;
-    final amount = CurrencyInputFormatter.parseRupiah(_amountController.text);
-
-    // Validasi
-    if (amount <= 0) {
-      setState(() {
-        _errorMessage = 'Nominal harus diisi dan lebih dari Rp 0';
-      });
-      return;
-    }
-
-    if (_ledger == 'goal') {
-      if (_selectedGoalId == null) {
-        setState(() {
-          _errorMessage = 'Pilih target pencapaian terlebih dahulu';
-        });
-        return;
-      }
-
-      if (_deductFromWallet && _selectedWalletId == null) {
-        setState(() {
-          _errorMessage = 'Pilih duit yang akan dipotong saldonya';
-        });
-        return;
-      }
-    } else {
-      // Penarikan Duit Tabungan tidak boleh melebihi saldo tabungan
-      if (_ledger == 'saving' && _type == 'expense') {
-        final txRepo = ref.read(transactionRepositoryProvider);
-        final currentSavingBalance = await txRepo.calculateLedgerBalance('saving');
-        final editAmount = (widget.transactionToEdit != null && widget.transactionToEdit!.type == 'expense')
-            ? widget.transactionToEdit!.amount
-            : 0;
-        if (amount > (currentSavingBalance + editAmount)) {
-          setState(() {
-            _errorMessage = 'Saldo tabungan tidak cukup';
-          });
-          return;
-        }
-      }
-
-      if (_selectedCategoryId == null) {
-        setState(() {
-          _errorMessage = 'Pilih kategori transaksi terlebih dahulu';
-        });
-        return;
-      }
-
-      // Gunakan dompet internal secara otomatis (tanpa perlu dipilih pengguna)
-      final walletRepo = ref.read(walletRepositoryProvider);
-      final internalWallet = await walletRepo.getOrCreateInternalWallet(_ledger);
-      _selectedWalletId = internalWallet.id;
-    }
-
-    setState(() {
-      _errorMessage = null;
+  Future<void> _submit() async {
+    String? problem;
+    final isDone = await _saving.run(context, () async {
+      problem = await _saveTransaction();
     });
+    if (!isDone || !mounted) return;
 
+    setState(() => _errorMessage = problem);
+    if (problem != null) return;
+
+    context.pop();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          widget.transactionToEdit != null
+              ? 'Transaksi diperbarui'
+              : 'Transaksi berhasil dicatat',
+          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600),
+        ),
+        backgroundColor: AppColors.darkAccent,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  /// Memeriksa lalu menyimpan isi formulir. Mengembalikan pesan untuk pengguna
+  /// jika ada yang perlu dibetulkan, dan saat itu tidak ada yang disimpan.
+  Future<String?> _saveTransaction() async {
+    await _depositSourceLoad;
     final txRepo = ref.read(transactionRepositoryProvider);
-    final isEdit = widget.transactionToEdit != null;
+    final edit = widget.transactionToEdit;
+    final amount = CurrencyInputFormatter.parseRupiah(_amountController.text);
+    final note = _noteController.text.trim();
+
+    if (amount <= 0) return 'Nominal harus diisi dan lebih dari Rp 0';
 
     if (_ledger == 'goal') {
-      final note = _noteController.text.trim().isEmpty
-          ? 'Setoran ke target'
-          : _noteController.text.trim();
-
+      final goalId = _selectedGoalId;
+      if (goalId == null) return 'Pilih target pencapaian terlebih dahulu';
+      if (_deductFromWallet && _selectedWalletId == null) {
+        return 'Pilih duit yang akan dipotong saldonya';
+      }
       final sourceWalletId = _deductFromWallet ? _selectedWalletId : null;
+      final depositNote = note.isEmpty ? 'Setoran ke target' : note;
 
-      if (isEdit) {
-        final updated = await txRepo.updateGoalDeposit(
-          transactionId: widget.transactionToEdit!.id!,
-          goalId: _selectedGoalId!,
-          amount: amount,
-          sourceWalletId: sourceWalletId,
-          note: note,
-          date: _selectedDate,
-        );
-        if (!updated) {
-          if (mounted) {
-            setState(() {
-              _errorMessage =
-                  'Target pencapaian tidak ditemukan. Pilih target lain.';
-            });
-          }
-          return;
-        }
-      } else {
+      if (edit == null) {
         await txRepo.depositToGoal(
-          goalId: _selectedGoalId!,
+          goalId: goalId,
           amount: amount,
           sourceWalletId: sourceWalletId,
-          note: note,
+          note: depositNote,
           date: _selectedDate,
         );
+        return null;
       }
-    } else {
-      final tx = TransactionItem(
-        id: widget.transactionToEdit?.id,
-        type: _type,
-        ledger: _ledger,
+      final isUpdated = await txRepo.updateGoalDeposit(
+        transactionId: edit.id!,
+        goalId: goalId,
         amount: amount,
-        categoryId: _selectedCategoryId!,
-        walletId: _selectedWalletId!,
+        sourceWalletId: sourceWalletId,
+        note: depositNote,
         date: _selectedDate,
-        note: _noteController.text.trim().isEmpty
-            ? null
-            : _noteController.text.trim(),
-        transferPartnerId: widget.transactionToEdit?.transferPartnerId,
-        createdAt: widget.transactionToEdit?.createdAt ?? DateTime.now(),
       );
-
-      if (isEdit) {
-        await txRepo.updateTransaction(tx);
-      } else {
-        await txRepo.insertTransaction(tx);
-      }
+      return isUpdated
+          ? null
+          : 'Target pencapaian tidak ditemukan. Pilih target lain.';
     }
 
-    if (mounted) {
-      context.pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isEdit ? 'Transaksi diperbarui' : 'Transaksi berhasil dicatat',
-            style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600),
-          ),
-          backgroundColor: AppColors.darkAccent,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+    // Penarikan Duit Tabungan tidak boleh melebihi saldo tabungan
+    if (_ledger == 'saving' && _type == 'expense') {
+      final wasWithdrawal = edit?.ledger == 'saving' && edit?.type == 'expense';
+      final available = await txRepo.calculateLedgerBalance('saving') +
+          (wasWithdrawal ? edit!.amount : 0);
+      if (amount > available) return 'Saldo tabungan tidak cukup';
     }
+
+    final categoryId = _selectedCategoryId;
+    if (categoryId == null) return 'Pilih kategori transaksi terlebih dahulu';
+
+    // Gunakan dompet internal secara otomatis (tanpa perlu dipilih pengguna)
+    final wallet = await ref
+        .read(walletRepositoryProvider)
+        .getOrCreateInternalWallet(_ledger);
+    final tx = TransactionItem(
+      id: edit?.id,
+      type: _type,
+      ledger: _ledger,
+      amount: amount,
+      categoryId: categoryId,
+      walletId: wallet.id!,
+      date: _selectedDate,
+      note: note.isEmpty ? null : note,
+      createdAt: edit?.createdAt ?? DateTime.now(),
+    );
+
+    if (edit == null) {
+      await txRepo.insertTransaction(tx);
+      return null;
+    }
+    return await txRepo.updateTransaction(tx)
+        ? null
+        : 'Transaksi ini sudah dihapus, jadi tidak bisa diperbarui.';
+  }
+
+  /// Alasan transaksi yang dibuka hanya bisa dihapus, atau null jika bisa
+  /// diubah. Mengubah sebagian saja membuat saldo antar-Duit tidak cocok.
+  String? _lockedReason(List<SavingGoalItem>? goals) {
+    final edit = widget.transactionToEdit;
+    if (edit == null) return null;
+
+    if (edit.goalId != null) {
+      final isGoalDeleted =
+          goals != null && goals.every((g) => g.id != edit.goalId);
+      return isGoalDeleted
+          ? 'Target dari setoran ini sudah dihapus. Kalau salah catat, hapus '
+              'setorannya dari Riwayat.'
+          : null;
+    }
+    final isGoalWithdrawal = edit.ledger == 'goal' && edit.type == 'expense';
+    return edit.transferPartnerId != null || isGoalWithdrawal
+        ? 'Catatan ini mencatat duit yang pindah antar-Duit atau keluar dari '
+            'target. Kalau salah catat, hapus dari Riwayat.'
+        : null;
   }
 
   @override
@@ -467,6 +469,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     final categoriesAsync = ref.watch(categoriesStreamProvider);
     final walletsAsync = ref.watch(walletsStreamProvider);
     final goalsAsync = ref.watch(savingGoalsStreamProvider);
+    final lockedReason = _lockedReason(goalsAsync.value);
 
     return DotGridBackground(
       child: Scaffold(
@@ -479,7 +482,15 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
           style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800),
         ),
       ),
-      body: SafeArea(
+      body: lockedReason != null
+          ? EmptyState(
+              icon: Icons.lock_outline_rounded,
+              title: 'Tidak Bisa Diubah',
+              message: lockedReason,
+              buttonText: 'Kembali',
+              onButtonPressed: () => context.pop(),
+            )
+          : SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 18.0, vertical: 14.0),
           child: Column(
@@ -662,7 +673,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                         ? 'Setor ke Pencapaian'
                         : 'Simpan Transaksi')
                     : 'Perbarui Transaksi',
-                onPressed: _saveTransaction,
+                onPressed: _submit,
               ),
               const SizedBox(height: 24),
             ],
@@ -676,7 +687,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   // Pemilih Jenis Catatan (Segmented Neo-Brutalisme)
   Widget _buildLedgerSelector(bool isDark) {
     final ledgers = [
-      {'id': 'daily', 'label': 'Harian', 'icon': Icons.today_rounded},
+      {'id': 'daily', 'label': 'Utama', 'icon': Icons.today_rounded},
       {
         'id': 'balance',
         'label': 'Saldo',
@@ -1185,7 +1196,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
               child: SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  'Potong dari catatan lain',
+                  'Potong dari Duit lain',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -1193,8 +1204,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 ),
                 subtitle: Text(
                   _deductFromWallet
-                      ? 'Saldo akun yang dipilih akan dikurangi sesuai setoran'
-                      : 'Setoran mandiri (tanpa mengurangi saldo catatan lain)',
+                      ? 'Saldo Duit yang dipilih akan dikurangi sesuai setoran'
+                      : 'Setoran mandiri (tanpa mengurangi saldo Duit lain)',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 12,
                     color: isDark
@@ -1242,7 +1253,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
-                            wallets.first.name,
+                            DuitSelection.fromLedger(wallets.first.ledger).label,
                             style: GoogleFonts.plusJakartaSans(
                               fontWeight: FontWeight.w600,
                               fontSize: 13,
@@ -1254,12 +1265,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                           value: _selectedWalletId,
                           decoration: const InputDecoration(isDense: true),
                           items: wallets.map((w) {
-                            final label = w.ledger == 'daily'
-                                ? 'Harian'
-                                : (w.ledger == 'balance' ? 'Saldo' : 'Tabungan');
                             return DropdownMenuItem<int>(
                               value: w.id,
-                              child: Text('${w.name} ($label)'),
+                              child:
+                                  Text(DuitSelection.fromLedger(w.ledger).label),
                             );
                           }).toList(),
                           onChanged: (val) {
@@ -1269,8 +1278,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                     ],
                   );
                 },
-                loading: () => const Text('Memuat dompet...'),
-                error: (e, _) => const Text('Gagal memuat dompet'),
+                loading: () => const Text('Memuat Duit...'),
+                error: (e, _) => const Text('Gagal memuat Duit'),
               ),
             ],
           ],

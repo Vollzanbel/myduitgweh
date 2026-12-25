@@ -7,13 +7,17 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_labels.dart';
 import '../../../core/models/duit_type.dart';
 import '../../../core/utils/currency_input_formatter.dart';
+import '../../../core/utils/date_picker.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/icon_helper.dart';
+import '../../../core/utils/name_length_formatter.dart';
+import '../../../core/utils/save_action.dart';
 import '../../../core/widgets/atur_saldo_sheet.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/models/saving_goal_model.dart';
 import '../../../data/models/wallet_model.dart';
 import '../../../data/repositories/providers.dart';
+import 'close_goal_dialog.dart';
 
 class GoalsLedgerScreen extends ConsumerStatefulWidget {
   const GoalsLedgerScreen({super.key});
@@ -50,6 +54,7 @@ class _GoalsLedgerScreenState extends ConsumerState<GoalsLedgerScreen> {
     DateTime? selectedDeadline = goalToEdit?.deadline;
     String selectedIcon = goalToEdit?.icon ?? 'phone_android_rounded';
     String? errorText;
+    final saving = SaveAction();
 
     await showModalBottomSheet(
       context: context,
@@ -151,6 +156,9 @@ class _GoalsLedgerScreenState extends ConsumerState<GoalsLedgerScreen> {
                     const SizedBox(height: 6),
                     TextField(
                       controller: nameCtrl,
+                      inputFormatters: [
+                        NameLengthFormatter(NameLengthFormatter.goal),
+                      ],
                       decoration: const InputDecoration(
                         hintText: 'Contoh: Beli handphone, Laptop Gaming',
                       ),
@@ -220,8 +228,8 @@ class _GoalsLedgerScreenState extends ConsumerState<GoalsLedgerScreen> {
                     const SizedBox(height: 6),
                     InkWell(
                       onTap: () async {
-                        final picked = await showDatePicker(
-                          context: context,
+                        final picked = await pickDate(
+                          context,
                           initialDate: selectedDeadline ??
                               DateTime.now().add(const Duration(days: 90)),
                           firstDate: DateTime.now(),
@@ -328,30 +336,25 @@ class _GoalsLedgerScreenState extends ConsumerState<GoalsLedgerScreen> {
 
                         final note = noteCtrl.text.trim().isEmpty ? null : noteCtrl.text.trim();
 
-                        if (isEdit) {
-                          await goalRepo.updateSavingGoal(
-                            goalToEdit.copyWith(
-                              name: name,
-                              targetAmount: targetAmount,
-                              deadline: selectedDeadline,
-                              icon: selectedIcon,
-                              note: note,
-                            ),
-                          );
-                        } else {
-                          await goalRepo.insertSavingGoal(
-                            SavingGoalItem(
-                              name: name,
-                              targetAmount: targetAmount,
-                              deadline: selectedDeadline,
-                              walletId: 1,
-                              icon: selectedIcon,
-                              note: note,
-                            ),
-                          );
-                        }
+                        // Tanpa copyWith, karena tenggat dan catatan bisa dikosongkan
+                        final goal = SavingGoalItem(
+                          id: goalToEdit?.id,
+                          name: name,
+                          targetAmount: targetAmount,
+                          currentAmount: goalToEdit?.currentAmount ?? 0,
+                          deadline: selectedDeadline,
+                          walletId: goalToEdit?.walletId ?? 1,
+                          icon: selectedIcon,
+                          note: note,
+                        );
+                        final isSaved = await saving.run(
+                          ctx,
+                          () => isEdit
+                              ? goalRepo.updateSavingGoal(goal)
+                              : goalRepo.insertSavingGoal(goal),
+                        );
 
-                        if (ctx.mounted) {
+                        if (isSaved && ctx.mounted) {
                           Navigator.pop(ctx);
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
@@ -392,6 +395,7 @@ class _GoalsLedgerScreenState extends ConsumerState<GoalsLedgerScreen> {
     final goalsList = allGoals ?? (preselectedGoal != null ? [preselectedGoal] : <SavingGoalItem>[]);
     int? selectedGoalId = preselectedGoal?.id ?? (goalsList.isNotEmpty ? goalsList.first.id : null);
     String? errorText;
+    final saving = SaveAction();
 
     if (goalsList.isEmpty && preselectedGoal == null) {
       if (mounted) {
@@ -550,8 +554,8 @@ class _GoalsLedgerScreenState extends ConsumerState<GoalsLedgerScreen> {
                         ),
                         OutlinedButton.icon(
                           onPressed: () async {
-                            final picked = await showDatePicker(
-                              context: context,
+                            final picked = await pickDate(
+                              context,
                               initialDate: selectedDate,
                               firstDate: DateTime(2020),
                               lastDate: DateTime.now().add(const Duration(days: 365)),
@@ -590,7 +594,7 @@ class _GoalsLedgerScreenState extends ConsumerState<GoalsLedgerScreen> {
                             SwitchListTile(
                               contentPadding: EdgeInsets.zero,
                               title: Text(
-                                'Potong dari catatan lain',
+                                'Potong dari Duit lain',
                                 style: GoogleFonts.plusJakartaSans(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
@@ -598,8 +602,8 @@ class _GoalsLedgerScreenState extends ConsumerState<GoalsLedgerScreen> {
                               ),
                               subtitle: Text(
                                 deductFromWallet
-                                    ? 'Mengurangi saldo catatan yang dipilih'
-                                    : 'Setoran mandiri (tanpa mengurangi catatan lain)',
+                                    ? 'Mengurangi saldo Duit yang dipilih'
+                                    : 'Setoran mandiri (tanpa mengurangi Duit lain)',
                                 style: GoogleFonts.plusJakartaSans(
                                   fontSize: 11,
                                   color: AppColors.lightTextSecondary,
@@ -613,7 +617,7 @@ class _GoalsLedgerScreenState extends ConsumerState<GoalsLedgerScreen> {
                             if (deductFromWallet && wallets.isNotEmpty) ...[
                               const SizedBox(height: 8),
                               Text(
-                                wallets.length == 1 ? 'Sumber Dana:' : 'Pilih Sumber Dana:',
+                                wallets.length == 1 ? 'Sumber:' : 'Pilih Sumber:',
                                 style: GoogleFonts.plusJakartaSans(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -632,7 +636,7 @@ class _GoalsLedgerScreenState extends ConsumerState<GoalsLedgerScreen> {
                                     ),
                                   ),
                                   child: Text(
-                                    '${wallets.first.name} (${wallets.first.ledger == "daily" ? "Harian" : (wallets.first.ledger == "balance" ? "Saldo" : "Tabungan")})',
+                                    DuitSelection.fromLedger(wallets.first.ledger).label,
                                     style: GoogleFonts.plusJakartaSans(
                                       fontWeight: FontWeight.w600,
                                       fontSize: 13,
@@ -646,14 +650,11 @@ class _GoalsLedgerScreenState extends ConsumerState<GoalsLedgerScreen> {
                                     isDense: true,
                                   ),
                                   items: wallets.map((w) {
-                                    final ledgerLabel = w.ledger == 'daily'
-                                        ? 'Harian'
-                                        : (w.ledger == 'balance'
-                                            ? 'Saldo'
-                                            : 'Tabungan');
                                     return DropdownMenuItem<int>(
                                       value: w.id,
-                                      child: Text('${w.name} ($ledgerLabel)'),
+                                      child: Text(
+                                        DuitSelection.fromLedger(w.ledger).label,
+                                      ),
                                     );
                                   }).toList(),
                                   onChanged: (val) {
@@ -704,22 +705,30 @@ class _GoalsLedgerScreenState extends ConsumerState<GoalsLedgerScreen> {
                               errorText = 'Nominal setoran harus lebih dari Rp 0');
                           return;
                         }
+                        if (deductFromWallet && selectedSourceWalletId == null) {
+                          setModalState(() => errorText =
+                              'Duit sumbernya belum siap. Tutup lalu buka lagi.');
+                          return;
+                        }
 
                         final txRepo = ref.read(transactionRepositoryProvider);
                         final note = noteCtrl.text.trim().isEmpty
                             ? 'Setoran ke ${activeGoal.name}'
                             : noteCtrl.text.trim();
 
-                        await txRepo.depositToGoal(
-                          goalId: activeGoal.id!,
-                          amount: amount,
-                          sourceWalletId:
-                              deductFromWallet ? selectedSourceWalletId : null,
-                          note: note,
-                          date: selectedDate,
+                        final isSaved = await saving.run(
+                          ctx,
+                          () => txRepo.depositToGoal(
+                            goalId: activeGoal.id!,
+                            amount: amount,
+                            sourceWalletId:
+                                deductFromWallet ? selectedSourceWalletId : null,
+                            note: note,
+                            date: selectedDate,
+                          ),
                         );
 
-                        if (ctx.mounted) {
+                        if (isSaved && ctx.mounted) {
                           Navigator.pop(ctx);
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
@@ -837,51 +846,29 @@ class _GoalsLedgerScreenState extends ConsumerState<GoalsLedgerScreen> {
     );
   }
 
-  // Dialog Hapus Target
-  Future<void> _handleDeleteGoal(SavingGoalItem goal) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(
-          'Hapus Target?',
-          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
-        ),
-        content: Text(
-          'Apakah Anda yakin ingin menghapus target "${goal.name}"?',
-          style: GoogleFonts.plusJakartaSans(fontSize: 14),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
+  Future<void> _handleDeleteGoal(
+    SavingGoalItem goal,
+    List<WalletItem> wallets,
+  ) async {
+    final choice =
+        await showCloseGoalDialog(context, goal: goal, wallets: wallets);
+    if (choice == null || !mounted) return;
+
+    final isDeleted = await SaveAction().run(
+      context,
+      () => ref.read(transactionRepositoryProvider).closeGoal(
+            goalId: goal.id!,
+            returnToWalletId: choice.returnToWalletId,
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.expense,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus'),
-          ),
-        ],
+    );
+    if (!isDeleted || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Target pencapaian berhasil dihapus'),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.darkAccent,
       ),
     );
-
-    if (confirm == true) {
-      final goalRepo = ref.read(savingGoalRepositoryProvider);
-      await goalRepo.deleteSavingGoal(goal.id!);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Target pencapaian berhasil dihapus'),
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: AppColors.darkAccent,
-          ),
-        );
-      }
-    }
   }
 
   @override
@@ -1282,7 +1269,8 @@ class _GoalsLedgerScreenState extends ConsumerState<GoalsLedgerScreen> {
                                       size: 18,
                                       color: AppColors.expense,
                                     ),
-                                    onPressed: () => _handleDeleteGoal(g),
+                                    onPressed: () =>
+                                        _handleDeleteGoal(g, allWallets),
                                   ),
                                 ],
                               ),

@@ -45,7 +45,8 @@ Future<void> showBackupSheet(BuildContext context, WidgetRef ref) async {
               ),
               title: const Text('Kirim ke Aplikasi Lain'),
               subtitle: const Text(
-                'Drive, WhatsApp, atau email. Paling aman jika HP hilang.',
+                'Penyimpanan online, chat, atau email. Paling aman jika HP '
+                'hilang.',
               ),
               onTap: () => Navigator.pop(ctx, (BackupService b) => b.share()),
             ),

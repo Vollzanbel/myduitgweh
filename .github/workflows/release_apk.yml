@@ -1,5 +1,7 @@
 name: Release Android APK
 
+# Dijalankan lewat tombol "Run workflow" di tab Actions, atau dengan mendorong tag v*.
+# Versinya diambil dari pubspec.yaml. Lihat docs/PANDUAN_RILIS.md.
 on:
   push:
     tags:
@@ -24,6 +26,32 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Periksa Versi
+        id: versi
+        run: |
+          tag="v$(sed -n 's/^version: *\([^+]*\)+.*/\1/p' pubspec.yaml)"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            if [ "$GITHUB_REF_NAME" != "$tag" ]; then
+              echo "::error title=Versi tidak cocok::Tag $GITHUB_REF_NAME berbeda dengan versi $tag di pubspec.yaml."
+              exit 1
+            fi
+          elif git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "::error title=Versi sudah pernah dirilis::Naikkan versi di pubspec.yaml sebelum merilis lagi. $tag sudah ada."
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Pasang Kunci Rilis
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          bash tool/pasang_kunci_rilis.sh
+          if [ ! -f android/key.properties ]; then
+            echo "::error title=Kunci rilis belum dipasang::Rilis tanpa kunci tetap tidak bisa diperbarui lagi tanpa menghapus data pengguna. Ikuti docs/PANDUAN_RILIS.md dulu."
+            exit 1
+          fi
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -47,18 +75,29 @@ jobs:
         run: flutter build apk --release --android-skip-build-dependency-validation
 
       - name: Prepare Release APK Files
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p release-apks
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk release-apks/MyDuitGweh-arm64-v8a.apk
           cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk release-apks/MyDuitGweh-armeabi-v7a.apk
           cp build/app/outputs/flutter-apk/app-release.apk release-apks/MyDuitGweh-universal.apk
           ls -lh release-apks
+          # Pembaruan yang akan ditolak Android tidak boleh sampai dirilis
+          gh release download --pattern 'MyDuitGweh-*.apk' --dir rilis-terakhir
+          for apk in rilis-terakhir/*.apk; do
+            bash tool/periksa_apk.sh "release-apks/$(basename "$apk")" "$apk"
+          done
+          # Catatan rilis diambil dari bagian teratas CHANGELOG
+          awk '/^## \[/ { bagian++ } bagian == 1' CHANGELOG.md > catatan-rilis.md
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          name: "MyDuitGweh ${{ github.ref_name }}"
+          name: "MyDuitGweh ${{ steps.versi.outputs.tag }}"
+          tag_name: ${{ steps.versi.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          body_path: catatan-rilis.md
           generate_release_notes: true
           files: |
             release-apks/MyDuitGweh-arm64-v8a.apk

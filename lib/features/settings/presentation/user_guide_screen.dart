@@ -57,6 +57,7 @@ class UserGuideScreen extends StatelessWidget {
           'Setor dana ke target: bisa setor mandiri atau memotong langsung dari Duit lainnya.',
           'Progress bar akan otomatis terisi menuju 100% saat target tercapai.',
           'Gunakan tombol "Reset Progres" jika ingin memulai kembali akumulasi target.',
+          'Saat menghapus target yang masih berisi duit, pilih apakah duitnya sudah dipakai atau dipindahkan ke Duit lain.',
         ],
       ),
       _GuideSection(
@@ -76,9 +77,10 @@ class UserGuideScreen extends StatelessWidget {
         color: AppColors.brutalCyan,
         summary: 'Keamanan dan keutuhan data keuangan Anda secara offline.',
         steps: [
-          'Semua data Anda tersimpan aman secara lokal di memori ponsel tanpa memerlukan internet.',
-          'Fitur ekspor dan cadangkan data secara berkala dapat diakses melalui menu Pengaturan.',
-          'Data Anda sepenuhnya privat dan tidak pernah dikirim ke server luar mana pun.',
+          'Data Anda tersimpan di ponsel ini dan tidak dikirim ke pembuat aplikasi. Jika ponsel rusak atau hilang, data hanya bisa kembali dari cadangan.',
+          'Buka Pengaturan, pilih "Cadangkan Data", lalu simpan berkasnya di luar ponsel, misalnya di penyimpanan online atau komputer.',
+          'Untuk mengembalikannya, pilih "Pulihkan Data". Isi dan saldonya ditampilkan dulu sebelum data diganti.',
+          'Aplikasi juga membuat "Salinan Otomatis" setiap hari, tetapi salinan ini ikut hilang jika aplikasi dicopot.',
         ],
       ),
     ];

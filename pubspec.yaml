@@ -2,7 +2,7 @@ name: myduitgweh
 description: "Aplikasi pencatat keuangan pribadi offline MyDuitGweh"
 publish_to: 'none'
 
-version: 1.1.1+5
+version: 1.2.0+6
 
 environment:
   sdk: '>=3.2.0 <4.0.0'

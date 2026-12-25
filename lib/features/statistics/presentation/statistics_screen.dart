@@ -132,7 +132,7 @@ class StatisticsScreen extends ConsumerWidget {
       },
       {
         'id': 'daily',
-        'label': 'Harian',
+        'label': 'Utama',
         'icon': Icons.today_rounded,
         'color': AppColors.duitHarian,
       },

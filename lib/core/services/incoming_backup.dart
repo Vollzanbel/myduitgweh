@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 
 /// Cadangan yang dikirim ke aplikasi ini lewat menu Bagikan aplikasi lain,
-/// termasuk dari MyDuitGweh versi lama. TerimaCadanganActivity.kt menaruh
+/// termasuk dari MyDuitGweh versi lama. ReceiveBackupActivity.kt menaruh
 /// berkasnya di folder sementara sebelum membuka aplikasi.
 class IncomingBackup {
   IncomingBackup(this._temporaryFolder);

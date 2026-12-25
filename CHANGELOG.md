@@ -2,6 +2,43 @@
 
 Semua perubahan penting pada aplikasi MyDuitGweh dicatat dalam dokumen ini.
 
+## [1.2.0] - 2026-12-25 (Data Aman Saat Pembaruan)
+
+### Pindah dari v1.1.0 atau yang lebih lama (sekali saja)
+v1.2.0 terpasang sebagai aplikasi baru di samping yang lama, jadi datanya perlu dipindahkan satu kali. Mulai versi ini, pembaruan cukup dipasang di atas yang lama dan datanya tetap ada.
+
+1. Pasang v1.2.0. **Jangan copot aplikasi lama dulu.**
+2. Di aplikasi lama, buka **Pengaturan > Cadangkan Data (Backup)**, lalu pilih **Pulihkan ke MyDuitGweh** di menu bagikan. Jika pilihan itu tidak muncul, simpan berkasnya, lalu buka lewat **Pengaturan > Pulihkan Data** di aplikasi baru.
+3. Cocokkan saldo yang ditampilkan dengan aplikasi lama, lalu ketuk **Pulihkan**.
+4. Setelah semua catatan cocok, aplikasi lama boleh dicopot. Simpan berkas cadangannya.
+
+**Jangan memakai "Pulihkan Data" di v1.1.0**, karena fitur itu menghilangkan saldo awal. Berkas cadangannya sendiri benar dan bisa dibaca v1.2.0.
+
+### Cadangan & Pemulihan
+- **Pulihkan Data** membaca cadangan dari semua versi lama. Isi dan saldonya ditampilkan dulu sebelum data diganti, dan hasilnya diperiksa sebelum disimpan. Jika gagal, data yang sekarang tidak berubah.
+- **Salinan Otomatis**: data disalin setiap hari selama ada perubahan (7 hari terakhir), juga sebelum memulihkan data, menghapus riwayat, atau memperbarui database.
+- **Salin Otomatis ke Folder Download** (opsional, Android 10 ke atas): salinannya tetap ada walaupun aplikasi dicopot.
+- Berkas cadangan bisa dibuka langsung dari menu Bagikan atau "Buka dengan" di aplikasi lain.
+- Beranda mengingatkan jika data belum dicadangkan.
+- Jika database tidak bisa dibuka, muncul layar pemulihan. Data yang bermasalah disimpan, tidak dihapus.
+
+### Perbaikan
+- **Hapus target yang masih berisi duit**: pilih apakah duitnya sudah dipakai atau dipindahkan ke Duit lain. Sebelumnya duit itu hilang dari total.
+- **Total di "Semua"**: setoran ke target tidak lagi dihitung sebagai pengeluaran.
+- **Hapus setoran**: target berkurang tepat sebesar setoran itu, juga pada target yang sudah jauh terlampaui.
+- **Simpan**: ketukan ganda tidak lagi mencatat dua kali, dan kegagalan menyimpan diberitahukan tanpa menghilangkan isian.
+- **Tanggal**: transaksi lama dan tenggat yang sudah lewat bisa dibuka lagi. Tenggat dan catatan target bisa dikosongkan.
+- **Hapus transaksi**: dialognya menyebut dampaknya pada setiap Duit.
+- **PIN**: percobaan yang salah tetap terhitung setelah aplikasi ditutup, dan PIN yang hilang karena pindah HP tidak lagi mengunci pemilik data.
+- Font disertakan di aplikasi, jadi tampilannya benar tanpa internet.
+- Semua perbaikan v1.1.1, yang tidak dirilis tersendiri, ikut di versi ini.
+
+### Rilis
+- APK ditandatangani dengan satu kunci tetap. Caranya ada di `docs/PANDUAN_RILIS.md`.
+- `applicationId` menjadi `com.myduitgweh.android`. `schemaVersion: 8`, `backupVersion: 3`.
+
+---
+
 ## [1.1.1] - 2026-12-25 (Perbaikan Kritis Data)
 
 ### Perbaikan

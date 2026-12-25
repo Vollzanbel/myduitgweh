@@ -19,7 +19,7 @@
 
 <p>
   <a href="https://github.com/vollzanb3l-debug/myduitgweh/releases/latest/download/MyDuitGweh-arm64-v8a.apk">
-    <img src="https://img.shields.io/badge/Download_APK-v1.1.0_(Direct)-FACC15?style=for-the-badge&logo=android&logoColor=141414&labelColor=141414" height="40" alt="Download APK Langsung" />
+    <img src="https://img.shields.io/badge/Download_APK-Versi_Terbaru-FACC15?style=for-the-badge&logo=android&logoColor=141414&labelColor=141414" height="40" alt="Download APK Langsung" />
   </a>
   &nbsp;
   <a href="https://github.com/vollzanb3l-debug/myduitgweh/releases">
@@ -56,7 +56,7 @@ Mulai **v1.1.0**, antarmuka mengusung gaya visual **Neo-Brutalisme** (pola *dot-
 | **Riwayat Lintas Periode** | Navigasi bebas antar periode (**Harian**, **Mingguan**, **Bulanan**, **Semua**), lengkap dengan hapus atomik & penyesuaian saldo otomatis. |
 | **Statistik Interaktif** | Grafik tren 7 hari, *Donut Chart* proporsi kategori, *Bar Chart* arus kas masuk vs keluar, dan daftar pengeluaran terbesar. |
 | **Privasi & Keamanan** | Kunci aplikasi dengan **PIN 4 digit**, 2 pertanyaan pemulihan terenkripsi, serta fitur **Sembunyikan Saldo (`Rp ••••••`)** per Duit. |
-| **Backup & Restore** | Ekspor & impor seluruh data ke berkas `.json` lokal dengan sistem migrasi versi otomatis agar data lama tetap aman. |
+| **Backup & Restore** | Ekspor & impor seluruh data ke berkas `.json`, termasuk dari versi lama, dengan pratinjau saldo sebelum dipulihkan dan salinan otomatis setiap hari. |
 
 ---
 
@@ -64,13 +64,15 @@ Mulai **v1.1.0**, antarmuka mengusung gaya visual **Neo-Brutalisme** (pola *dot-
 
 Pilih versi APK yang sesuai dengan perangkat Android Anda (klik langsung untuk mengunduh file `.apk`):
 
-| Paket APK | Rekomendasi Perangkat | Unduh Langsung (`v1.1.0`) |
+| Paket APK | Rekomendasi Perangkat | Unduh Langsung |
 | :--- | :--- | :--- |
 | **`MyDuitGweh-arm64-v8a.apk`** | **Rekomendasi** — mayoritas HP Android modern (64-bit, ukuran paling ringan) | [Download APK](https://github.com/vollzanb3l-debug/myduitgweh/releases/latest/download/MyDuitGweh-arm64-v8a.apk) |
 | **`MyDuitGweh-armeabi-v7a.apk`** | HP Android lama (32-bit) | [Download APK](https://github.com/vollzanb3l-debug/myduitgweh/releases/latest/download/MyDuitGweh-armeabi-v7a.apk) |
 | **`MyDuitGweh-universal.apk`** | Semua perangkat Android (jika ragu memilih) | [Download APK](https://github.com/vollzanb3l-debug/myduitgweh/releases/latest/download/MyDuitGweh-universal.apk) |
 
-> **Informasi Versi:** Versi terbaru **`v1.1.0`** (`DB v7` • `Backup v3`). Data backup `.json` dari versi sebelumnya (`v1.0.x`) kompatibel penuh. Lihat riwayat pembaruan lengkap di [`CHANGELOG.md`](CHANGELOG.md) atau halaman [GitHub Releases](https://github.com/vollzanb3l-debug/myduitgweh/releases).
+> **Pindah dari v1.1.0 atau yang lebih lama?** Versi `v1.2.0` ke atas terpasang sebagai aplikasi baru di samping yang lama. Jangan copot aplikasi lama sebelum datanya dipindahkan. Langkahnya ada di [`CHANGELOG.md`](CHANGELOG.md).
+>
+> Berkas cadangan `.json` dari semua versi sebelumnya tetap bisa dipulihkan.
 
 ---
 
@@ -91,9 +93,10 @@ lib/
 ├── main.dart & app.dart        # Entry point, tema, dan konfigurasi router
 ├── core/                       # Tema Neo-Brutalisme, konstanta, utilitas, service backup/PIN, & widget inti
 ├── data/                       # Skema Drift SQLite, model data, & repositori
-└── features/                   # Layar berbasis fitur (home, transactions, wallets, statistics, settings, security, onboarding)
-test/                           # 79+ unit, widget, migrasi backup, & regression tests
-docs/                           # Checklist QA manual sebelum rilis
+└── features/                   # Layar berbasis fitur (home, transactions, wallets, statistics, backup, settings, security, onboarding)
+test/                           # Unit, widget, migrasi backup, & regression tests
+tool/                           # Skrip kunci rilis & pemeriksaan APK
+docs/                           # Panduan rilis & checklist QA manual
 ```
 
 ---
@@ -119,7 +122,7 @@ flutter run
 flutter build apk --split-per-abi --release
 ```
 
-Hasil APK release tersedia di `build/app/outputs/flutter-apk/`.
+Hasil APK release tersedia di `build/app/outputs/flutter-apk/`. Tanpa kunci rilis, hasilnya terpasang sebagai aplikasi terpisah bernama **MyDuitGweh Uji**. Cara merilis ada di [`docs/PANDUAN_RILIS.md`](docs/PANDUAN_RILIS.md).
 
 ---
 

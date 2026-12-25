@@ -102,6 +102,11 @@ abstract class TransactionRepository {
     required DateTime date,
   });
 
+  /// Menghapus target sekaligus mencatat ke mana duit terkumpulnya pergi:
+  /// pindah ke Duit milik dompet [returnToWalletId], atau sudah dipakai jika
+  /// null. Riwayat setorannya tetap tersimpan.
+  Future<void> closeGoal({required int goalId, int? returnToWalletId});
+
   /// Mencari transaksi pasangan dari transfer / setoran yang memotong duit lain
   Future<TransactionItem?> findTransferPartner(TransactionItem tx);
 
@@ -293,9 +298,7 @@ class InMemoryTransactionRepository implements TransactionRepository {
   }) async {
     return _transactions.values.where((t) {
       final inRange = _isWithinRange(t.date, start, end);
-      final isIncome = t.type == 'income';
-      final inLedger = ledger == null || ledger == 'all' || t.ledger == ledger;
-      return inRange && isIncome && inLedger;
+      return inRange && t.type == 'income' && t.countsFor(ledger);
     }).fold<int>(0, (sum, t) => sum + t.amount);
   }
 
@@ -307,9 +310,7 @@ class InMemoryTransactionRepository implements TransactionRepository {
   }) async {
     return _transactions.values.where((t) {
       final inRange = _isWithinRange(t.date, start, end);
-      final isExpense = t.type == 'expense';
-      final inLedger = ledger == null || ledger == 'all' || t.ledger == ledger;
-      return inRange && isExpense && inLedger;
+      return inRange && t.type == 'expense' && t.countsFor(ledger);
     }).fold<int>(0, (sum, t) => sum + t.amount);
   }
 
@@ -323,9 +324,7 @@ class InMemoryTransactionRepository implements TransactionRepository {
     final map = <int, int>{};
     final items = _transactions.values.where((t) {
       final inRange = _isWithinRange(t.date, start, end);
-      final matchesType = t.type == type;
-      final inLedger = ledger == null || ledger == 'all' || t.ledger == ledger;
-      return inRange && matchesType && inLedger;
+      return inRange && t.type == type && t.countsFor(ledger);
     });
 
     for (final item in items) {
@@ -553,6 +552,51 @@ class InMemoryTransactionRepository implements TransactionRepository {
       createdAt: DateTime.now(),
     );
 
+    _notify();
+  }
+
+  @override
+  Future<void> closeGoal({required int goalId, int? returnToWalletId}) async {
+    final goal = await _savingGoalRepository?.getSavingGoalById(goalId);
+    if (goal == null) return;
+
+    if (goal.currentAmount > 0) {
+      final wallet = returnToWalletId == null
+          ? null
+          : await _walletRepository?.getWalletById(returnToWalletId);
+      final now = DateTime.now();
+      final outId = _nextId++;
+      final inId = wallet == null ? null : _nextId++;
+      _transactions[outId] = TransactionItem(
+        id: outId,
+        type: 'expense',
+        amount: goal.currentAmount,
+        categoryId: 9, // Lainnya
+        walletId: goal.walletId,
+        date: now,
+        ledger: 'goal',
+        transferPartnerId: inId,
+        note: wallet == null
+            ? GoalDepositNote.used(goal.name)
+            : GoalDepositNote.movedOut(goal.name),
+        createdAt: now,
+      );
+      if (wallet != null) {
+        _transactions[inId!] = TransactionItem(
+          id: inId,
+          type: 'income',
+          amount: goal.currentAmount,
+          categoryId: 14, // Lainnya
+          walletId: wallet.id!,
+          date: now,
+          ledger: wallet.ledger,
+          transferPartnerId: outId,
+          note: GoalDepositNote.movedIn(goal.name),
+          createdAt: now,
+        );
+      }
+    }
+    await _savingGoalRepository!.deleteSavingGoal(goalId);
     _notify();
   }
 

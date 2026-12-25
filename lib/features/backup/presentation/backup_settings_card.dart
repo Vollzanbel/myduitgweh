@@ -35,7 +35,7 @@ class _BackupSettingsCardState extends ConsumerState<BackupSettingsCard> {
   Future<void> _setDownloadCopy(bool enable) async {
     if (!enable) {
       await ref.read(preferencesServiceProvider).setDownloadCopyEnabled(false);
-      setState(() {});
+      if (mounted) setState(() {});
       return;
     }
 
@@ -48,9 +48,10 @@ class _BackupSettingsCardState extends ConsumerState<BackupSettingsCard> {
         content: Text('Salinan pertama tersimpan di '
             '${DownloadFolder.displayName}'),
       ));
-    } on PlatformException catch (e) {
+    } catch (e) {
+      final reason = e is PlatformException ? e.message : e;
       messenger.showSnackBar(SnackBar(
-        content: Text('Folder Download tidak bisa ditulis: ${e.message}'),
+        content: Text('Folder Download tidak bisa ditulis: $reason'),
         backgroundColor: AppColors.expense,
       ));
     } finally {

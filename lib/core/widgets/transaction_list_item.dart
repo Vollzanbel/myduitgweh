@@ -3,10 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../constants/app_colors.dart';
-import '../constants/app_labels.dart';
 import '../constants/category_constants.dart';
+import '../models/duit_type.dart';
 import '../utils/formatters.dart';
 import '../utils/icon_helper.dart';
+import '../utils/save_action.dart';
 import 'app_card.dart';
 import 'neo_brutal.dart';
 import '../../data/models/category_model.dart';
@@ -49,9 +50,12 @@ class TransactionListItem extends ConsumerWidget {
       catIcon = goal?.icon != null
           ? IconHelper.getIconData(goal!.icon)
           : Icons.emoji_events_rounded;
-      titleText = goal?.name != null
-          ? 'Setor: ${goal!.name}'
-          : (category?.name ?? 'Setoran Pencapaian');
+      if (transaction.ledger == 'goal' && !isIncome) {
+        titleText = 'Keluar dari Pencapaian';
+      } else {
+        titleText =
+            goal != null ? 'Setor: ${goal!.name}' : 'Setoran Pencapaian';
+      }
     } else if (category != null) {
       catIcon = IconHelper.getIconData(category!.icon);
       if (category!.colorHex.isNotEmpty &&
@@ -245,6 +249,31 @@ class TransactionListItem extends ConsumerWidget {
   }
 }
 
+/// Dampak penghapusan [item] pada setiap saldo, satu baris per Duit.
+Future<String> _describeDeletion(WidgetRef ref, TransactionItem item) async {
+  final partner = await ref
+      .read(transactionRepositoryProvider)
+      .findTransferPartner(item);
+  final goalId = item.goalId ?? partner?.goalId;
+  final goal = goalId == null
+      ? null
+      : await ref.read(savingGoalRepositoryProvider).getSavingGoalById(goalId);
+
+  final impacts = [
+    for (final tx in [item, if (partner != null) partner])
+      if (tx.ledger != 'goal')
+        'Saldo ${DuitSelection.fromLedger(tx.ledger).label} akan '
+            '${tx.type == 'income' ? 'berkurang' : 'bertambah'} '
+            '${formatRupiah(tx.amount)}.',
+    if (goal != null)
+      'Duit terkumpul di target "${goal.name}" akan berkurang '
+          '${formatRupiah(item.amount)}.',
+  ];
+  return impacts.isEmpty
+      ? 'Saldo tidak berubah, hanya catatan ini yang dihapus.'
+      : impacts.join('\n');
+}
+
 /// Menampilkan dialog konfirmasi penghapusan transaksi dengan rincian dan penjelasan dampak saldo.
 Future<bool?> showDeleteTransactionDialog(
   BuildContext context,
@@ -254,47 +283,8 @@ Future<bool?> showDeleteTransactionDialog(
   SavingGoalItem? goal,
 }) async {
   final isDark = Theme.of(context).brightness == Brightness.dark;
-  final isTransfer = item.transferPartnerId != null ||
-      (item.note != null &&
-          (item.note!.startsWith('Transfer ke ') ||
-              item.note!.startsWith('Transfer dari ') ||
-              item.note!.startsWith('Setor impian: ') ||
-              item.note!.startsWith('Menabung target: ')));
-
-  final isGoalTx = item.ledger == 'goal' || item.goalId != null;
-
-  String impactMessage;
-  if (isGoalTx) {
-    final goalName = goal?.name != null ? ' "${goal!.name}"' : '';
-    impactMessage =
-        'Nominal terkumpul pada target$goalName akan berkurang sebesar ${formatRupiah(item.amount)}.';
-    if (isTransfer) {
-      impactMessage +=
-          '\nSaldo catatan sumber yang terpotong juga akan dikembalikan.';
-    }
-  } else if (isTransfer) {
-    impactMessage =
-        'Transaksi ini terhubung antar-duit. Catatan di kedua duit akan dihapus dan saldo keduanya akan dikembalikan.';
-  } else {
-    String duitName;
-    switch (item.ledger) {
-      case 'daily':
-        duitName = AppLabels.duitUtama;
-        break;
-      case 'balance':
-        duitName = AppLabels.duitSaldo;
-        break;
-      case 'saving':
-        duitName = AppLabels.duitTabungan;
-        break;
-      case 'goal':
-        duitName = AppLabels.duitPencapaian;
-        break;
-      default:
-        duitName = 'Duit';
-    }
-    impactMessage = 'Saldo $duitName akan disesuaikan kembali.';
-  }
+  final impactMessage = await _describeDeletion(ref, item);
+  if (!context.mounted) return false;
 
   final categoryName = goal?.name != null
       ? 'Setor: ${goal!.name}'
@@ -406,7 +396,9 @@ Future<bool?> showDeleteTransactionDialog(
 
   if (confirmed == true && context.mounted) {
     final repo = ref.read(transactionRepositoryProvider);
-    await repo.deleteTransaction(item.id!);
+    final isDeleted = await SaveAction()
+        .run(context, () => repo.deleteTransaction(item.id!));
+    if (!isDeleted) return false;
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

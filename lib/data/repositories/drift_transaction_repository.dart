@@ -67,10 +67,10 @@ class DriftTransactionRepository implements TransactionRepository {
       if (goalId != null && _savingGoalRepository != null) {
         final goal = await _savingGoalRepository.getSavingGoalById(goalId);
         if (goal != null) {
-          final newAmount =
-              (goal.currentAmount - tx.amount).clamp(0, goal.targetAmount * 10);
-          await _savingGoalRepository.updateSavingGoal(
-            goal.copyWith(currentAmount: newAmount),
+          await _setGoalAmount(
+            _savingGoalRepository,
+            goal,
+            goal.currentAmount - tx.amount,
           );
         }
       }
@@ -209,7 +209,7 @@ class DriftTransactionRepository implements TransactionRepository {
     final list = await getTransactionsByDateRange(start, end, ledger: ledger);
     int total = 0;
     for (final t in list) {
-      if (t.type == 'income') total += t.amount;
+      if (t.type == 'income' && t.countsFor(ledger)) total += t.amount;
     }
     return total;
   }
@@ -223,7 +223,7 @@ class DriftTransactionRepository implements TransactionRepository {
     final list = await getTransactionsByDateRange(start, end, ledger: ledger);
     int total = 0;
     for (final t in list) {
-      if (t.type == 'expense') total += t.amount;
+      if (t.type == 'expense' && t.countsFor(ledger)) total += t.amount;
     }
     return total;
   }
@@ -238,7 +238,7 @@ class DriftTransactionRepository implements TransactionRepository {
     final list = await getTransactionsByDateRange(start, end, ledger: ledger);
     final Map<int, int> result = {};
     for (final t in list) {
-      if (t.type == type) {
+      if (t.type == type && t.countsFor(ledger)) {
         result[t.categoryId] = (result[t.categoryId] ?? 0) + t.amount;
       }
     }
@@ -515,6 +515,70 @@ class DriftTransactionRepository implements TransactionRepository {
       }
       return true;
     });
+  }
+
+  @override
+  Future<void> closeGoal({required int goalId, int? returnToWalletId}) async {
+    final goalRepo = _savingGoalRepository;
+    if (goalRepo == null) return;
+
+    await db.transaction(() async {
+      final goal = await goalRepo.getSavingGoalById(goalId);
+      if (goal == null) return;
+
+      if (goal.currentAmount > 0) {
+        final wallet = returnToWalletId == null
+            ? null
+            : await (db.select(db.wallets)
+                  ..where((w) => w.id.equals(returnToWalletId)))
+                .getSingle();
+        final now = DateTime.now();
+        final outId = await insertTransaction(
+          TransactionItem(
+            type: 'expense',
+            amount: goal.currentAmount,
+            categoryId: await _otherCategoryId('expense', 'daily'),
+            walletId: goal.walletId,
+            date: now,
+            ledger: 'goal',
+            note: wallet == null
+                ? GoalDepositNote.used(goal.name)
+                : GoalDepositNote.movedOut(goal.name),
+            createdAt: now,
+          ),
+        );
+        if (wallet != null) {
+          final inId = await insertTransaction(
+            TransactionItem(
+              type: 'income',
+              amount: goal.currentAmount,
+              categoryId: await _otherCategoryId('income', wallet.ledger),
+              walletId: wallet.id,
+              date: now,
+              ledger: wallet.ledger,
+              transferPartnerId: outId,
+              note: GoalDepositNote.movedIn(goal.name),
+              createdAt: now,
+            ),
+          );
+          await (db.update(db.transactions)..where((t) => t.id.equals(outId)))
+              .write(TransactionsCompanion(transferPartnerId: Value(inId)));
+        }
+      }
+      await goalRepo.deleteSavingGoal(goalId);
+    });
+  }
+
+  /// Kategori bawaan "Lainnya" milik [ledger].
+  Future<int> _otherCategoryId(String type, String ledger) async {
+    final row = await (db.select(db.categories)
+          ..where((c) =>
+              c.name.equals('Lainnya') &
+              c.type.equals(type) &
+              c.ledger.equals(ledger))
+          ..limit(1))
+        .getSingleOrNull();
+    return row?.id ?? (type == 'income' ? 14 : 9);
   }
 
   Future<void> _setGoalAmount(

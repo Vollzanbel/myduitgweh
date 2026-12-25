@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 
 /// Folder Download/MyDuitGweh di ponsel. Isinya tetap ada walaupun aplikasi
-/// dicopot. Dikerjakan oleh MainActivity.kt.
+/// dicopot. Dikerjakan oleh DownloadCopies.kt, yang menyimpan 7 hari terakhir.
 class DownloadFolder {
   const DownloadFolder();
 

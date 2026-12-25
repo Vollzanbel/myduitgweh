@@ -42,3 +42,10 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Kunci tanda tangan aplikasi, tidak boleh masuk ke GitHub
+*.jks
+*.keystore
+*.p12
+*.pfx
+key.properties

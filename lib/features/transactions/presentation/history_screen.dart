@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/app_state_provider.dart';
+import '../../../core/utils/date_picker.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/models/category_model.dart';
@@ -62,8 +63,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
   Future<void> _pickDirectDate(HistoryFilter filter) async {
     final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
+    final picked = await pickDate(
+      context,
       initialDate: _currentAnchor.isAfter(now) ? now : _currentAnchor,
       firstDate: DateTime(2020),
       lastDate: now,
@@ -72,8 +73,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           : (filter == HistoryFilter.weekly
               ? 'Pilih Minggu'
               : 'Pilih Tanggal'),
-      cancelText: 'Batal',
-      confirmText: 'Pilih',
     );
 
     if (picked != null) {
@@ -331,6 +330,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 int periodIncome = 0;
                 int periodExpense = 0;
                 for (final item in filteredList) {
+                  if (!item.countsFor(activeDuit.ledgerKey)) continue;
                   if (item.type == 'income') {
                     periodIncome += item.amount;
                   } else {
@@ -488,6 +488,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     int dayIncome = 0;
                     int dayExpense = 0;
                     for (final item in groupItems) {
+                      if (!item.countsFor(activeDuit.ledgerKey)) continue;
                       if (item.type == 'income') {
                         dayIncome += item.amount;
                       } else {

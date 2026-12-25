@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_labels.dart';
 import '../../../core/models/duit_type.dart';
 import '../../../core/providers/app_state_provider.dart';
@@ -15,6 +16,7 @@ import '../../../data/models/category_model.dart';
 import '../../../data/repositories/providers.dart';
 import '../../backup/presentation/backup_reminder_card.dart';
 import '../providers/home_overview_provider.dart';
+import 'test_build_notice.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -58,11 +60,12 @@ class HomeScreen extends ConsumerWidget {
 
                     const SizedBox(height: 16),
 
-                    // Filter Jenis Duit (Semua / Harian / Saldo / Tabungan / Pencapaian)
+                    // Filter Jenis Duit (Semua / Utama / Saldo / Tabungan / Pencapaian)
                     _buildLedgerFilterChips(context, ref, activeDuit),
 
                     const SizedBox(height: 16),
 
+                    if (AppConstants.isTestBuild) const TestBuildNotice(),
                     const BackupReminderCard(),
 
                     // 2. Kartu Besar Neo-Brutalisme Aksen Duit Aktif
@@ -330,32 +333,12 @@ class HomeScreen extends ConsumerWidget {
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final options = [
-      {
-        'choice': DuitSelection.semua,
-        'label': 'Semua',
-        'icon': Icons.all_inclusive_rounded,
-      },
-      {
-        'choice': DuitSelection.harian,
-        'label': 'Harian',
-        'icon': Icons.shopping_basket_rounded,
-      },
-      {
-        'choice': DuitSelection.saldo,
-        'label': 'Saldo',
-        'icon': Icons.account_balance_wallet_rounded,
-      },
-      {
-        'choice': DuitSelection.tabungan,
-        'label': 'Tabungan',
-        'icon': Icons.savings_rounded,
-      },
-      {
-        'choice': DuitSelection.pencapaian,
-        'label': 'Pencapaian',
-        'icon': Icons.stars_rounded,
-      },
+    const options = [
+      DuitSelection.semua,
+      DuitSelection.harian,
+      DuitSelection.saldo,
+      DuitSelection.tabungan,
+      DuitSelection.pencapaian,
     ];
 
     return SizedBox(
@@ -366,8 +349,7 @@ class HomeScreen extends ConsumerWidget {
         itemCount: options.length,
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
-          final opt = options[index];
-          final choice = opt['choice'] as DuitSelection;
+          final choice = options[index];
           final isSelected = activeDuit == choice;
           final activeFg = AppColors.contrastText(choice.color);
 
@@ -405,7 +387,7 @@ class HomeScreen extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    opt['icon'] as IconData,
+                    choice.icon,
                     size: 15,
                     color: isSelected
                         ? activeFg
@@ -415,7 +397,7 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    opt['label'] as String,
+                    choice.chipLabel,
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
@@ -888,13 +870,13 @@ class HomeScreen extends ConsumerWidget {
       ];
     } else if (activeDuit.isSaldo) {
       return [
-        _buildWalletsSection(context, data, userName, 'Akun Duit Saldo'),
+        _buildWalletsSection(context, data, userName, AppLabels.duitSaldo),
         const SizedBox(height: 24),
         _buildRecentTransactionsSection(context, data, categoryMap, activeDuit),
       ];
     } else if (activeDuit.isTabungan) {
       return [
-        _buildWalletsSection(context, data, userName, 'Rekening Duit Tabungan'),
+        _buildWalletsSection(context, data, userName, AppLabels.duitTabungan),
         const SizedBox(height: 24),
         _buildRecentTransactionsSection(context, data, categoryMap, activeDuit),
       ];
@@ -907,7 +889,7 @@ class HomeScreen extends ConsumerWidget {
     }
   }
 
-  // Bagian Daftar Akun / Duit Saya (Kartu KPI Berwarna seperti Referensi)
+  // Bagian Daftar Duit Saya (Kartu KPI Berwarna seperti Referensi)
   Widget _buildWalletsSection(
     BuildContext context,
     HomeOverviewData data,
@@ -918,8 +900,8 @@ class HomeScreen extends ConsumerWidget {
 
     if (data.walletsWithBalance.isEmpty) {
       return const EmptyState(
-        title: 'Belum Ada Akun',
-        message: 'Belum ada akun yang terdaftar.',
+        title: 'Duit Belum Tampil',
+        message: 'Tarik layar ke bawah untuk memuat ulang.',
         icon: Icons.account_balance_wallet_outlined,
       );
     }
@@ -1459,12 +1441,16 @@ class HomeScreen extends ConsumerWidget {
             itemBuilder: (context, index) {
               final item = transactions[index];
               final category = categoryMap[item.categoryId];
+              final goal = data.savingGoals
+                  .where((g) => g.id == item.goalId)
+                  .firstOrNull;
 
               return AnimatedListItem(
                 index: index,
                 child: TransactionListItem(
                   transaction: item,
                   category: category,
+                  goal: goal,
                   showDelete: false,
                   enableSwipe: true,
                   onTap: () {

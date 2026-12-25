@@ -42,6 +42,9 @@ class _MyDuitGwehAppState extends ConsumerState<MyDuitGwehApp>
       _pausedAt = DateTime.now();
       ref.read(autoBackupProvider).run();
     } else if (state == AppLifecycleState.resumed) {
+      // Salinan ke folder Download bisa saja selesai saat aplikasi ditinggalkan
+      ref.invalidate(lastBackupProvider);
+      ref.invalidate(isBackupDueProvider);
       _lockAfterLongPause();
       _offerIncomingBackup();
     }

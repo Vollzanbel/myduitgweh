@@ -1,6 +1,6 @@
 # Checklist QA Manual Rilis MyDuitGweh
 
-Dokumen ini berisi panduan 12 langkah uji cepat (smoke test ~5 menit) sebelum rilis APK/pembaruan ke pengguna. Lakukan pengujian langsung pada perangkat Android fisik atau emulator.
+Dokumen ini berisi panduan 13 langkah uji cepat (smoke test ~5 menit) sebelum rilis APK/pembaruan ke pengguna. Lakukan pengujian langsung pada perangkat Android fisik atau emulator.
 
 ---
 
@@ -41,8 +41,9 @@ Dokumen ini berisi panduan 12 langkah uji cepat (smoke test ~5 menit) sebelum ri
 ### 7. Setor ke Target (Potong dari Duit Lain)
 - [ ] Tekan tombol **+** di AppBar Duit Pencapaian -> pilih **Setor ke Target**.
 - [ ] Masukkan nominal Rp 200.000.
-- [ ] Aktifkan tombol geser **Potong dari catatan lain** -> pilih Duit Utama.
+- [ ] Aktifkan tombol geser **Potong dari Duit lain** -> pilih Duit Utama.
 - [ ] Simpan. Pastikan saldo target bertambah Rp 200.000 DAN saldo Duit Utama berkurang Rp 200.000.
+- [ ] Hapus target itu: aplikasi menanyakan apakah duitnya sudah dipakai atau dipindahkan. Pilih **Pindahkan ke Duit Utama**, dan total semua duit tidak berubah.
 
 ### 8. Riwayat Transaksi & Filter Periode
 - [ ] Buka tab **Riwayat**.
@@ -52,7 +53,7 @@ Dokumen ini berisi panduan 12 langkah uji cepat (smoke test ~5 menit) sebelum ri
 
 ### 9. Hapus Transaksi Terpadu (Swipe / Tempat Sampah)
 - [ ] Di layar Riwayat atau daftar transaksi tiap Duit, geser transaksi ke kiri atau tekan ikon tempat sampah.
-- [ ] Dialog konfirmasi tampil dengan rincian kategori, nominal, tanggal, serta dampak ke saldo.
+- [ ] Dialog konfirmasi tampil dengan rincian kategori, nominal, tanggal, serta dampak ke setiap Duit.
 - [ ] Hapus transaksi biasa: saldo duit tersebut langsung kembali seperti semula.
 - [ ] Hapus transaksi setoran pencapaian (yang potong duit lain): kedua catatan terhapus sekaligus dan saldo asal serta target kembali sinkron.
 
@@ -68,5 +69,13 @@ Dokumen ini berisi panduan 12 langkah uji cepat (smoke test ~5 menit) sebelum ri
 ### 12. Cadangkan & Pulihkan Data (Backup & Restore)
 - [ ] Di tab **Pengaturan**, pilih **Cadangkan Data** -> simpan berkas JSON cadangan.
 - [ ] Tambahkan transaksi baru sembarang, lalu lakukan **Pulihkan Data** dari berkas cadangan tadi.
+- [ ] Isi dan saldo cadangan tampil dulu sebelum data diganti.
 - [ ] Pastikan data kembali persis ke kondisi saat dicadangkan tanpa ada kategori yang tertukar atau data yang hilang.
+- [ ] Buka **Salinan Otomatis**: ada salinan "Sebelum Pulihkan Data" yang berisi transaksi tadi.
+- [ ] Aktifkan **Salin Otomatis ke Folder Download** (Android 10 ke atas): berkasnya ada di folder Download/MyDuitGweh.
+- [ ] Bagikan berkas cadangan dari aplikasi lain -> pilih **Pulihkan ke MyDuitGweh**: pratinjau yang sama muncul.
+
+### 13. Pasang sebagai Pembaruan
+- [ ] Pasang APK baru di atas versi rilis sebelumnya **tanpa mencopotnya**. Pemasangan tidak ditolak.
+- [ ] Buka aplikasi: seluruh transaksi, saldo, target, dan PIN masih sama seperti sebelum diperbarui.
 

@@ -11,6 +11,7 @@ import '../providers/backup_providers.dart';
 import '../services/local_copies.dart';
 import '../utils/currency_input_formatter.dart';
 import '../utils/formatters.dart';
+import '../utils/save_action.dart';
 import 'neo_brutal.dart';
 import 'verify_pin_sheet.dart';
 import '../../data/repositories/providers.dart';
@@ -212,6 +213,7 @@ Future<void> _showTambahSaldoDialog(
   final amountController = TextEditingController();
   final noteController = TextEditingController();
   final formKey = GlobalKey<FormState>();
+  final saving = SaveAction();
 
   if (!context.mounted) return;
 
@@ -342,11 +344,15 @@ Future<void> _showTambahSaldoDialog(
                   final amount = CurrencyInputFormatter.parseRupiah(amountController.text);
                   final note = noteController.text.trim();
 
-                  await ref.read(transactionRepositoryProvider).addBalance(
-                        walletId: selectedWalletId,
-                        amount: amount,
-                        note: note.isNotEmpty ? note : 'Tambah Saldo',
-                      );
+                  final isSaved = await saving.run(
+                    ctx,
+                    () => ref.read(transactionRepositoryProvider).addBalance(
+                          walletId: selectedWalletId,
+                          amount: amount,
+                          note: note.isNotEmpty ? note : 'Tambah Saldo',
+                        ),
+                  );
+                  if (!isSaved) return;
 
                   if (ctx.mounted) Navigator.pop(ctx);
                   if (context.mounted) {
@@ -384,6 +390,7 @@ Future<void> _showKoreksiSaldoDialog(
 
   final actualController = TextEditingController(text: formatRupiah(currentBalance));
   final formKey = GlobalKey<FormState>();
+  final saving = SaveAction();
 
   if (!context.mounted) return;
 
@@ -512,10 +519,14 @@ Future<void> _showKoreksiSaldoDialog(
                 ),
                 onPressed: () async {
                   final actual = CurrencyInputFormatter.parseRupiah(actualController.text);
-                  await ref.read(transactionRepositoryProvider).correctBalance(
-                        walletId: selectedWalletId,
-                        actualBalance: actual,
-                      );
+                  final isSaved = await saving.run(
+                    ctx,
+                    () => ref.read(transactionRepositoryProvider).correctBalance(
+                          walletId: selectedWalletId,
+                          actualBalance: actual,
+                        ),
+                  );
+                  if (!isSaved) return;
 
                   if (ctx.mounted) Navigator.pop(ctx);
                   if (context.mounted) {
@@ -657,13 +668,16 @@ Future<void> _executeResetWithHistory(
   int? preselectedWalletId,
 ) async {
   final ledger = duit.ledgerKey ?? 'daily';
-  final walletRepo = ref.read(walletRepositoryProvider);
-  final internalWallet = await walletRepo.getOrCreateInternalWallet(ledger);
-  if (internalWallet.id != null) {
-    await ref.read(transactionRepositoryProvider).resetBalanceWithHistory(walletId: internalWallet.id!);
-  }
+  final isReset = await SaveAction().run(context, () async {
+    final internalWallet = await ref
+        .read(walletRepositoryProvider)
+        .getOrCreateInternalWallet(ledger);
+    await ref
+        .read(transactionRepositoryProvider)
+        .resetBalanceWithHistory(walletId: internalWallet.id!);
+  });
 
-  if (context.mounted) {
+  if (isReset && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Saldo ${duit.label} berhasil direset ke Rp 0 (riwayat tersimpan).'),
@@ -872,7 +886,14 @@ Future<void> _showResetGoalProgressDialog(BuildContext context, WidgetRef ref) a
                   foregroundColor: Colors.white,
                 ),
                 onPressed: () async {
-                  await ref.read(savingGoalRepositoryProvider).resetProgress(selectedGoalId);
+                  final isReset = await SaveAction().run(
+                    ctx,
+                    () => ref
+                        .read(savingGoalRepositoryProvider)
+                        .resetProgress(selectedGoalId),
+                  );
+                  if (!isReset) return;
+
                   if (ctx.mounted) Navigator.pop(ctx);
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(

@@ -7,6 +7,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_labels.dart';
 import '../../../core/models/duit_type.dart';
 import '../../../core/providers/app_state_provider.dart';
+import '../../../core/utils/date_picker.dart';
 import '../../../core/widgets/atur_saldo_sheet.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/repositories/providers.dart';
@@ -56,8 +57,8 @@ class _SavingsLedgerScreenState extends ConsumerState<SavingsLedgerScreen> {
 
   Future<void> _pickDirectDate(HistoryFilter filter) async {
     final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
+    final picked = await pickDate(
+      context,
       initialDate: _currentAnchor.isAfter(now) ? now : _currentAnchor,
       firstDate: DateTime(2020),
       lastDate: now,
@@ -66,8 +67,6 @@ class _SavingsLedgerScreenState extends ConsumerState<SavingsLedgerScreen> {
           : (filter == HistoryFilter.weekly
               ? 'Pilih Minggu'
               : 'Pilih Tanggal'),
-      cancelText: 'Batal',
-      confirmText: 'Pilih',
     );
 
     if (picked != null) {
