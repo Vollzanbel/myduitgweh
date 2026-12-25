@@ -15,6 +15,7 @@ import '../../../data/models/category_model.dart';
 import '../../../data/models/saving_goal_model.dart';
 import '../../../data/models/transaction_model.dart';
 import '../../../data/models/wallet_model.dart';
+import '../../../data/repositories/goal_deposit_note.dart';
 import '../../../data/repositories/providers.dart';
 
 class AddTransactionScreen extends ConsumerStatefulWidget {
@@ -208,18 +209,44 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   bool _deductFromWallet = false;
   String? _errorMessage;
 
+  /// Selesai setelah Duit sumber dari setoran yang diedit termuat.
+  Future<void>? _depositSourceLoad;
+
+  /// Setoran target bisa diedit dari sisi Pencapaian maupun Duit sumbernya.
+  bool get _isEditingGoalDeposit {
+    final edit = widget.transactionToEdit;
+    return edit != null && (edit.ledger == 'goal' || edit.goalId != null);
+  }
+
+  Future<void> _loadDepositSource(TransactionItem edit) async {
+    final outgoing =
+        await ref.read(transactionRepositoryProvider).findTransferPartner(edit);
+    if (outgoing != null && mounted) {
+      setState(() {
+        _deductFromWallet = true;
+        _selectedWalletId = outgoing.walletId;
+      });
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     final edit = widget.transactionToEdit;
 
     if (edit != null) {
-      _ledger = edit.ledger;
-      _type = edit.type;
+      _ledger = _isEditingGoalDeposit ? 'goal' : edit.ledger;
+      _type = _isEditingGoalDeposit ? 'income' : edit.type;
       _selectedDate = edit.date;
       _selectedCategoryId = edit.categoryId;
-      _selectedWalletId = edit.walletId;
       _selectedGoalId = edit.goalId;
+      if (edit.ledger == 'goal') {
+        // Dompet pada sisi Pencapaian bukan Duit sumber, jadi cari pasangannya
+        _depositSourceLoad = _loadDepositSource(edit);
+      } else {
+        _selectedWalletId = edit.walletId;
+        _deductFromWallet = _isEditingGoalDeposit;
+      }
     } else {
       final initial = widget.initialType;
       if (initial != null &&
@@ -262,7 +289,11 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             .text
         : '';
     _amountController = TextEditingController(text: initialAmountText);
-    _noteController = TextEditingController(text: edit?.note ?? '');
+    _noteController = TextEditingController(
+      text: _isEditingGoalDeposit
+          ? GoalDepositNote.userNote(edit?.note)
+          : edit?.note ?? '',
+    );
   }
 
   @override
@@ -289,6 +320,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   }
 
   Future<void> _saveTransaction() async {
+    await _depositSourceLoad;
     final amount = CurrencyInputFormatter.parseRupiah(_amountController.text);
 
     // Validasi
@@ -354,13 +386,35 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
           ? 'Setoran ke target'
           : _noteController.text.trim();
 
-      await txRepo.depositToGoal(
-        goalId: _selectedGoalId!,
-        amount: amount,
-        sourceWalletId: _deductFromWallet ? _selectedWalletId : null,
-        note: note,
-        date: _selectedDate,
-      );
+      final sourceWalletId = _deductFromWallet ? _selectedWalletId : null;
+
+      if (isEdit) {
+        final updated = await txRepo.updateGoalDeposit(
+          transactionId: widget.transactionToEdit!.id!,
+          goalId: _selectedGoalId!,
+          amount: amount,
+          sourceWalletId: sourceWalletId,
+          note: note,
+          date: _selectedDate,
+        );
+        if (!updated) {
+          if (mounted) {
+            setState(() {
+              _errorMessage =
+                  'Target pencapaian tidak ditemukan. Pilih target lain.';
+            });
+          }
+          return;
+        }
+      } else {
+        await txRepo.depositToGoal(
+          goalId: _selectedGoalId!,
+          amount: amount,
+          sourceWalletId: sourceWalletId,
+          note: note,
+          date: _selectedDate,
+        );
+      }
     } else {
       final tx = TransactionItem(
         id: widget.transactionToEdit?.id,
@@ -373,6 +427,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         note: _noteController.text.trim().isEmpty
             ? null
             : _noteController.text.trim(),
+        transferPartnerId: widget.transactionToEdit?.transferPartnerId,
         createdAt: widget.transactionToEdit?.createdAt ?? DateTime.now(),
       );
 
@@ -634,6 +689,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         'icon': Icons.emoji_events_rounded
       },
     ];
+    // Saat mengedit, setoran target dan transaksi biasa tidak bisa saling diubah
+    if (widget.transactionToEdit != null) {
+      ledgers.removeWhere((l) => (l['id'] == 'goal') != _isEditingGoalDeposit);
+    }
 
     final activeBg = isDark ? AppColors.primary : AppColors.inkBlack;
     final activeFg = isDark ? AppColors.inkBlack : Colors.white;
@@ -1120,30 +1179,34 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                'Potong dari catatan lain',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
+            // Material sendiri agar efek sentuh tidak tertutup warna kotak
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  'Potong dari catatan lain',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              subtitle: Text(
-                _deductFromWallet
-                    ? 'Saldo akun yang dipilih akan dikurangi sesuai setoran'
-                    : 'Setoran mandiri (tanpa mengurangi saldo catatan lain)',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 12,
-                  color: isDark
-                      ? AppColors.darkTextSecondary
-                      : AppColors.lightTextSecondary,
+                subtitle: Text(
+                  _deductFromWallet
+                      ? 'Saldo akun yang dipilih akan dikurangi sesuai setoran'
+                      : 'Setoran mandiri (tanpa mengurangi saldo catatan lain)',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12,
+                    color: isDark
+                        ? AppColors.darkTextSecondary
+                        : AppColors.lightTextSecondary,
+                  ),
                 ),
+                value: _deductFromWallet,
+                onChanged: (val) {
+                  setState(() => _deductFromWallet = val);
+                },
               ),
-              value: _deductFromWallet,
-              onChanged: (val) {
-                setState(() => _deductFromWallet = val);
-              },
             ),
             if (_deductFromWallet) ...[
               const SizedBox(height: 10),

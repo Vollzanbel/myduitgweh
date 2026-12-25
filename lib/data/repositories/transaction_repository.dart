@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../models/transaction_model.dart';
+import 'goal_deposit_note.dart';
 import 'saving_goal_repository.dart';
 import 'wallet_repository.dart';
 
@@ -88,6 +89,21 @@ abstract class TransactionRepository {
     String? note,
     DateTime? date,
   });
+
+  /// Mengubah setoran target yang sudah ada beserta potongan di Duit sumbernya.
+  /// [transactionId] boleh berasal dari sisi mana pun. `sourceWalletId` null
+  /// berarti setoran mandiri. Mengembalikan false jika setoran/target tidak ada.
+  Future<bool> updateGoalDeposit({
+    required int transactionId,
+    required int goalId,
+    required int amount,
+    int? sourceWalletId,
+    String? note,
+    required DateTime date,
+  });
+
+  /// Mencari transaksi pasangan dari transfer / setoran yang memotong duit lain
+  Future<TransactionItem?> findTransferPartner(TransactionItem tx);
 
   /// Tambah Saldo: disimpan sebagai transaksi pemasukan kategori "Tambah Saldo"
   Future<int> addBalance({
@@ -333,7 +349,8 @@ class InMemoryTransactionRepository implements TransactionRepository {
     int totalExpense = 0;
 
     for (final t in _transactions.values) {
-      if (t.walletId == walletId) {
+      // Setoran target adalah milik Duit Pencapaian, bukan saldo dompet
+      if (t.walletId == walletId && t.ledger != 'goal') {
         if (t.type == 'income') {
           totalIncome += t.amount;
         } else if (t.type == 'expense') {
@@ -497,8 +514,9 @@ class InMemoryTransactionRepository implements TransactionRepository {
     }
 
     // 2. Jika ada dompet sumber (mengurangi/memindahkan dari catatan lain)
+    int? outId;
     if (sourceWalletId != null) {
-      final outId = _nextId++;
+      outId = _nextId++;
       String sourceLedger = 'daily';
       if (_walletRepository != null) {
         final w = await _walletRepository.getWalletById(sourceWalletId);
@@ -514,9 +532,8 @@ class InMemoryTransactionRepository implements TransactionRepository {
         date: txDate,
         ledger: sourceLedger,
         goalId: goalId,
-        note: note != null && note.isNotEmpty
-            ? 'Setor impian: $goalName • $note'
-            : 'Setor impian: $goalName',
+        transferPartnerId: outId + 1,
+        note: GoalDepositNote.outgoing(goalName, note),
         createdAt: DateTime.now(),
       );
     }
@@ -532,13 +549,55 @@ class InMemoryTransactionRepository implements TransactionRepository {
       date: txDate,
       ledger: 'goal',
       goalId: goalId,
-      note: note != null && note.isNotEmpty
-          ? 'Setoran ke $goalName • $note'
-          : 'Setoran ke $goalName',
+      transferPartnerId: outId,
+      note: GoalDepositNote.incoming(goalName, note),
       createdAt: DateTime.now(),
     );
 
     _notify();
+  }
+
+  @override
+  Future<TransactionItem?> findTransferPartner(TransactionItem tx) async =>
+      _transactions[tx.transferPartnerId];
+
+  @override
+  Future<bool> updateGoalDeposit({
+    required int transactionId,
+    required int goalId,
+    required int amount,
+    int? sourceWalletId,
+    String? note,
+    required DateTime date,
+  }) async {
+    final goalRepo = _savingGoalRepository;
+    final tx = _transactions[transactionId];
+    if (goalRepo == null ||
+        tx == null ||
+        await goalRepo.getSavingGoalById(goalId) == null) {
+      return false;
+    }
+
+    // Repositori in-memory cukup mengganti setoran lama dengan yang baru
+    final oldGoal = tx.goalId != null
+        ? await goalRepo.getSavingGoalById(tx.goalId!)
+        : null;
+    if (oldGoal != null) {
+      final remaining = oldGoal.currentAmount - tx.amount;
+      await goalRepo.updateSavingGoal(
+        oldGoal.copyWith(currentAmount: remaining < 0 ? 0 : remaining),
+      );
+    }
+    _transactions.remove(tx.transferPartnerId);
+    _transactions.remove(tx.id);
+    await depositToGoal(
+      goalId: goalId,
+      amount: amount,
+      sourceWalletId: sourceWalletId,
+      note: note,
+      date: date,
+    );
+    return true;
   }
 
   Future<int> _getAdjustmentCategoryId(String name, String type, String ledger) async {

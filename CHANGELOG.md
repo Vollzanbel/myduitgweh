@@ -2,6 +2,16 @@
 
 Semua perubahan penting pada aplikasi MyDuitGweh dicatat dalam dokumen ini.
 
+## [1.1.1] - 2026-12-25 (Perbaikan Kritis Data)
+
+### Perbaikan
+- **Pulihkan Data**: nominal target, saldo awal, tenggat kosong, dan tautan antar-transaksi kini kembali persis seperti saat dicadangkan. Berkas cadangan lama tetap bisa dipakai karena isinya sejak awal sudah benar.
+- **Kategori hilang setelah update**: kategori "Lainnya" dan "Gaji" yang terhapus saat update dari v1.0.1 dipulihkan otomatis beserta transaksinya (schemaVersion 8). Update dari versi lama juga tidak lagi menghapusnya.
+- **Koreksi & Reset Saldo**: hasilnya kini sesuai nominal yang diminta walaupun pernah menyetor ke target. Kartu saldo di Beranda tidak lagi ikut menghitung setoran target.
+- **Edit setoran target**: memperbarui setoran yang ada beserta potongan di Duit sumbernya, bukan menambah setoran baru. Saat mengedit, setoran target dan transaksi biasa tidak bisa saling diubah jenisnya.
+- **Hapus setoran target**: tidak lagi gagal pada setoran kembar dan tidak ikut menghapus transaksi lain yang kebetulan bernominal sama.
+
+---
 ## [1.1.0] - 2026-12-01 (Redesign UI Neo-Brutalisme)
 
 ### Perubahan Antarmuka (UI Art Style Menyeluruh)

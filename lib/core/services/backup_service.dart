@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show max;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../data/database/category_repair.dart';
 import '../../data/models/category_model.dart';
 import '../../data/models/saving_goal_model.dart';
 import '../../data/models/transaction_model.dart';
@@ -256,14 +258,14 @@ class BackupService {
               'name': defaultName,
               'type': ledger,
               'ledger': ledger,
-              'initialBalance': 0,
-              'createdAt': DateTime.now().toIso8601String(),
+              'initial_balance': 0,
+              'created_at': DateTime.now().toIso8601String(),
             });
           } else {
             final primary = Map<String, dynamic>.from(list.first);
             final primaryId = (primary['id'] as num?)?.toInt() ?? (ledger == 'daily' ? 1 : (ledger == 'balance' ? 2 : 3));
             primary['id'] = primaryId;
-            int totalInitial = (primary['initialBalance'] as num?)?.toInt() ?? 0;
+            int totalInitial = _readInitialBalance(primary);
 
             String defaultName = ledger == 'daily' ? 'Uang Utama' : (ledger == 'balance' ? 'Duit Saldo' : 'Duit Tabungan');
             primary['name'] = defaultName;
@@ -272,22 +274,24 @@ class BackupService {
 
             for (int i = 1; i < list.length; i++) {
               final other = list[i];
-              totalInitial += (other['initialBalance'] as num?)?.toInt() ?? 0;
+              totalInitial += _readInitialBalance(other);
               final otherId = (other['id'] as num?)?.toInt();
               if (otherId != null) {
                 remappedWalletIds[otherId] = primaryId;
               }
             }
-            primary['initialBalance'] = totalInitial;
+            primary.remove('initialBalance');
+            primary['initial_balance'] = totalInitial;
             consolidatedWallets.add(primary);
           }
         });
 
         // Remap transaksi yang merujuk akun lama
         for (final t in rawTxs) {
-          final wid = (t['walletId'] as num?)?.toInt();
+          final wid = ((t['wallet_id'] ?? t['walletId']) as num?)?.toInt();
           if (wid != null && remappedWalletIds.containsKey(wid)) {
-            t['walletId'] = remappedWalletIds[wid];
+            t.remove('walletId');
+            t['wallet_id'] = remappedWalletIds[wid];
           }
         }
 
@@ -298,6 +302,12 @@ class BackupService {
         return data;
     }
   }
+
+  /// Aplikasi menulis kunci snake_case; camelCase tetap diterima untuk berkas lama.
+  static int _readInitialBalance(Map<String, dynamic> wallet) =>
+      ((wallet['initial_balance'] ?? wallet['initialBalance']) as num?)
+          ?.toInt() ??
+      0;
 
   /// Memulihkan data dari berkas cadangan JSON dengan:
   /// 1. Validasi struktur & versi sebelum menyentuh data lama.
@@ -350,8 +360,8 @@ class BackupService {
         final name = (item['name'] as String?)?.trim();
         final finalName = (name != null && name.isNotEmpty) ? name : 'Akun $id';
         final type = (item['type'] as String?) ?? 'balance';
-        final initialBal = (item['initialBalance'] as num?)?.toInt() ?? 0;
-        final createdAtStr = item['createdAt'] as String?;
+        final initialBal = _readInitialBalance(item);
+        final createdAtStr = (item['created_at'] ?? item['createdAt']) as String?;
         final createdAt = createdAtStr != null
             ? (DateTime.tryParse(createdAtStr) ?? DateTime.now())
             : DateTime.now();
@@ -360,6 +370,7 @@ class BackupService {
           id: id,
           name: finalName,
           type: type,
+          ledger: item['ledger'] as String?,
           initialBalance: initialBal < 0 ? 0 : initialBal,
           createdAt: createdAt,
         );
@@ -422,7 +433,8 @@ class BackupService {
         final id = item['id'] is int ? item['id'] as int : (i + 1);
         final name = (item['name'] as String?)?.trim();
         final finalName = (name != null && name.isNotEmpty) ? name : 'Target Impian $id';
-        final targetAmount = (item['targetAmount'] as num?)?.toInt() ?? 0;
+        final targetAmount =
+            ((item['target_amount'] ?? item['targetAmount']) as num?)?.toInt() ?? 0;
 
         if (targetAmount < 0) {
           skippedCount++;
@@ -432,9 +444,12 @@ class BackupService {
 
         final currentAmount = (item['current_amount'] ?? item['currentAmount'] as num?)?.toInt() ?? 0;
         final deadlineStr = (item['deadline'] ?? item['targetDate']) as String?;
-        final deadline = deadlineStr != null
-            ? (DateTime.tryParse(deadlineStr) ?? DateTime.now().add(const Duration(days: 365)))
-            : DateTime.now().add(const Duration(days: 365));
+        // 'deadline': null berarti target memang tanpa tenggat, bukan kolom hilang
+        final hasNoDeadline = item.containsKey('deadline') && deadlineStr == null;
+        final deadline = hasNoDeadline
+            ? null
+            : (DateTime.tryParse(deadlineStr ?? '') ??
+                DateTime.now().add(const Duration(days: 365)));
 
         final goalWalletId = ((item['wallet_id'] ?? item['walletId']) as int?) ??
             (validWalletIds.isNotEmpty ? validWalletIds.first : 1);
@@ -453,6 +468,28 @@ class BackupService {
         );
 
         validGoals.add(goal);
+      }
+    }
+
+    // Cadangan dari aplikasi yang terkena bug migrasi v7 kehilangan kategori
+    // "Lainnya" & "Gaji"; tambahkan kembali agar transaksinya tidak salah kategori.
+    final repairLostCategories =
+        CategoryRepair.hasLostSharedDefaults(validCategories);
+    final originalCategoryIds = Set<int>.of(validCategoryIds);
+    if (repairLostCategories) {
+      for (final def in CategoryRepair.missingDefaults(validCategories)) {
+        final id = validCategoryIds.contains(def.id)
+            ? validCategoryIds.reduce(max) + 1
+            : def.id;
+        validCategories.add(CategoryItem(
+          id: id,
+          name: def.name,
+          icon: def.icon,
+          colorHex: def.colorHex,
+          type: def.type,
+          ledger: def.ledger,
+        ));
+        validCategoryIds.add(id);
       }
     }
 
@@ -505,14 +542,28 @@ class BackupService {
 
         // Validasi referensi kategori (jika tidak ada/invalid, fallback ke kategori pertama)
         final rawCatId = (item['category_id'] ?? item['categoryId']) as int?;
-        final categoryId = (rawCatId != null && validCategoryIds.contains(rawCatId))
-            ? rawCatId
-            : (validCategoryIds.isNotEmpty ? validCategoryIds.first : 1);
+        final ledger = (item['ledger'] as String?) ?? 'daily';
+        final int categoryId;
+        if (rawCatId != null && originalCategoryIds.contains(rawCatId)) {
+          categoryId = rawCatId;
+        } else {
+          final replacement = repairLostCategories && rawCatId != null
+              ? CategoryRepair.resolveLostCategory(
+                  validCategories,
+                  lostCategoryId: rawCatId,
+                  type: type,
+                  ledger: ledger,
+                )
+              : null;
+          categoryId = replacement?.id ??
+              (validCategoryIds.isNotEmpty ? validCategoryIds.first : 1);
+        }
 
         final note = item['note'] as String?;
-        final ledger = (item['ledger'] as String?) ?? 'daily';
         final goalId = (item['goal_id'] ?? item['goalId']) as int?;
-        final createdAtStr = item['created_at'] as String?;
+        final transferPartnerId = (item['transfer_partner_id'] ??
+            item['transferPartnerId']) as int?;
+        final createdAtStr = (item['created_at'] ?? item['createdAt']) as String?;
         final createdAt = createdAtStr != null
             ? (DateTime.tryParse(createdAtStr) ?? date)
             : date;
@@ -526,6 +577,7 @@ class BackupService {
           note: note,
           ledger: ledger,
           goalId: goalId,
+          transferPartnerId: transferPartnerId,
           date: date,
           createdAt: createdAt,
         );

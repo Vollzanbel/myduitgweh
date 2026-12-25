@@ -6,6 +6,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 
 import '../../core/constants/category_constants.dart';
+import '../models/category_model.dart';
+import 'category_repair.dart';
 import 'tables.dart';
 import 'initial_data.dart';
 
@@ -16,7 +18,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -130,55 +132,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 7) {
         // Tahap 18: Pulihkan pemisahan kategori per Duit, kembalikan warna & ikon ke tabel terpusat,
         // alihkan transaksi dari kategori duplikat secara aman, dan berikan fallback warna cerah untuk kustom.
-        const defaultDefs = CategoryConstants.allDefaultCategories;
-        final currentCategories = await select(categories).get();
-
         // 1. Identifikasi dan perbaiki kategori standar yang salah ledger atau duplikat
-        for (final def in defaultDefs) {
-          final matches = currentCategories.where(
-            (c) => c.name.toLowerCase() == def.name.toLowerCase() && c.type == def.type,
-          ).toList();
-
-          if (matches.isEmpty) {
-            await into(categories).insert(
-              CategoriesCompanion.insert(
-                name: def.name,
-                icon: def.icon,
-                colorHex: def.colorHex,
-                type: def.type,
-                ledger: Value(def.ledger),
-              ),
-            );
-          } else {
-            Category? correctMatch;
-            for (final m in matches) {
-              if (m.ledger == def.ledger) {
-                correctMatch = m;
-                break;
-              }
-            }
-
-            final primary = correctMatch ?? matches.first;
-
-            await (update(categories)..where((c) => c.id.equals(primary.id))).write(
-              CategoriesCompanion(
-                ledger: Value(def.ledger),
-                icon: Value(def.icon),
-                colorHex: Value(def.colorHex),
-              ),
-            );
-
-            for (final m in matches) {
-              if (m.id != primary.id) {
-                await (update(transactions)..where((t) => t.categoryId.equals(m.id))).write(
-                  TransactionsCompanion(categoryId: Value(primary.id)),
-                );
-                await (delete(categories)..where((c) => c.id.equals(m.id))).go();
-              }
-            }
-          }
+        for (final def in CategoryConstants.allDefaultCategories) {
+          await _normalizeDefaultCategory(def);
         }
-
         // 2. Beri warna fallback cerah untuk kategori kustom yang belum berwarna / abu-abu mati
         final remainingCats = await select(categories).get();
         for (final cat in remainingCats) {
@@ -191,8 +148,118 @@ class AppDatabase extends _$AppDatabase {
           }
         }
       }
+      if (from < 8) {
+        // v1.1.1: Pulihkan kategori "Lainnya" & "Gaji" yang terhapus oleh migrasi v7 versi lama
+        await _restoreLostDefaultCategories();
+      }
     },
   );
+
+  static CategoryItem _toCategoryItem(Category c) => CategoryItem(
+        id: c.id,
+        name: c.name,
+        icon: c.icon,
+        colorHex: c.colorHex,
+        type: c.type,
+        ledger: c.ledger,
+      );
+
+  /// Memastikan satu kategori bawaan ada di Duit yang benar tanpa menyentuh
+  /// kategori buatan pengguna maupun kategori bernama sama milik Duit lain.
+  Future<void> _normalizeDefaultCategory(CategoryDefinition def) async {
+    // Dibaca ulang setiap kali agar tidak memakai baris yang sudah dihapus
+    final sameName = (await select(categories).get())
+        .where((c) =>
+            c.name.toLowerCase() == def.name.toLowerCase() &&
+            c.type == def.type)
+        .toList();
+    bool isBuiltIn(Category c) =>
+        c.icon != CategoryRepair.customCategoryIcon;
+
+    final inLedger = sameName.where((c) => c.ledger == def.ledger).toList();
+    // Nama yang hanya dimiliki satu Duit: baris bawaan di Duit lain pasti salah label
+    final mislabeled = CategoryRepair.isSharedAcrossLedgers(def)
+        ? <Category>[]
+        : sameName
+            .where((c) => c.ledger != def.ledger && isBuiltIn(c))
+            .toList();
+    final builtIns = [...inLedger.where(isBuiltIn), ...mislabeled];
+
+    if (builtIns.isEmpty) {
+      if (inLedger.isEmpty) {
+        await into(categories).insert(
+          CategoriesCompanion.insert(
+            name: def.name,
+            icon: def.icon,
+            colorHex: def.colorHex,
+            type: def.type,
+            ledger: Value(def.ledger),
+          ),
+        );
+      }
+      return;
+    }
+
+    final primary = builtIns.first;
+    await (update(categories)..where((c) => c.id.equals(primary.id))).write(
+      CategoriesCompanion(
+        ledger: Value(def.ledger),
+        icon: Value(def.icon),
+        colorHex: Value(def.colorHex),
+      ),
+    );
+
+    for (final duplicate in builtIns.skip(1)) {
+      await (update(transactions)
+            ..where((t) => t.categoryId.equals(duplicate.id)))
+          .write(TransactionsCompanion(categoryId: Value(primary.id)));
+      await (delete(categories)..where((c) => c.id.equals(duplicate.id))).go();
+    }
+  }
+
+  /// Menambahkan kembali kategori bawaan yang hilang dan mengarahkan transaksi
+  /// yang kategorinya sudah tidak ada ke pengganti yang sesuai.
+  Future<void> _restoreLostDefaultCategories() async {
+    final existing =
+        (await select(categories).get()).map(_toCategoryItem).toList();
+    final existingIds = existing.map((c) => c.id).toSet();
+    // Dicatat sebelum id bawaan dipakai kembali
+    final orphans = (await select(transactions).get())
+        .where((t) => !existingIds.contains(t.categoryId))
+        .toList();
+
+    for (final def in CategoryRepair.missingDefaults(existing)) {
+      final newId = await into(categories).insert(
+        CategoriesCompanion.insert(
+          id: existingIds.contains(def.id)
+              ? const Value.absent()
+              : Value(def.id),
+          name: def.name,
+          icon: def.icon,
+          colorHex: def.colorHex,
+          type: def.type,
+          ledger: Value(def.ledger),
+        ),
+      );
+      existingIds.add(newId);
+    }
+
+    final repaired =
+        (await select(categories).get()).map(_toCategoryItem).toList();
+    for (final tx in orphans) {
+      final replacement = CategoryRepair.resolveLostCategory(
+        repaired,
+        lostCategoryId: tx.categoryId,
+        type: tx.type,
+        ledger: tx.ledger,
+      );
+      if (replacement?.id != null) {
+        await (update(transactions)..where((t) => t.id.equals(tx.id))).write(
+          TransactionsCompanion(categoryId: Value(replacement!.id!)),
+        );
+      }
+    }
+  }
 
   Future<void> resetAll() async {
     await delete(transactions).go();

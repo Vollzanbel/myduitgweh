@@ -82,6 +82,8 @@ final homeOverviewProvider = FutureProvider<HomeOverviewData>((ref) async {
         totalBalance += balance;
       }
     }
+    // Saldo dompet tidak memuat setoran target, jadi Duit Pencapaian ditambahkan di sini
+    totalBalance += savingGoals.fold<int>(0, (sum, g) => sum + g.currentAmount);
   }
 
   // 2. Pemasukan & Pengeluaran bulan ini (relevan terhadap filter)

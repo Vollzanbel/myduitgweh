@@ -1,8 +1,10 @@
 import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
+import '../models/saving_goal_model.dart';
 import '../models/transaction_model.dart';
 import 'category_repository.dart';
+import 'goal_deposit_note.dart';
 import 'saving_goal_repository.dart';
 import 'transaction_repository.dart';
 import 'wallet_repository.dart';
@@ -89,27 +91,7 @@ class DriftTransactionRepository implements TransactionRepository {
       int deletedCount = 0;
 
       // 1. Ambil transaksi pasangan (transfer / potong antar-duit) jika ada
-      TransactionItem? partner;
-      if (tx.transferPartnerId != null) {
-        partner = await getTransactionById(tx.transferPartnerId!);
-      } else {
-        // Fallback untuk transfer / potong catatan lama
-        final note = tx.note ?? '';
-        if (note.startsWith('Transfer ke ') ||
-            note.startsWith('Transfer dari ') ||
-            note.startsWith('Setor impian: ') ||
-            note.startsWith('Menabung target: ')) {
-          final targetType = tx.type == 'expense' ? 'income' : 'expense';
-          partner = await (db.select(db.transactions)
-                ..where((t) =>
-                    t.id.isNotValue(id) &
-                    t.type.equals(targetType) &
-                    t.amount.equals(tx.amount) &
-                    t.date.equals(tx.date)))
-              .getSingleOrNull()
-              .then((r) => r != null ? _toItem(r) : null);
-        }
-      }
+      final partner = await findTransferPartner(tx);
 
       // 2. Sesuaikan progres target pencapaian jika tx atau partner terkait target
       final goalId = tx.goalId ?? partner?.goalId;
@@ -127,7 +109,7 @@ class DriftTransactionRepository implements TransactionRepository {
       // 3. Hapus transaksi pasangan jika ditemukan
       if (partner != null && partner.id != null) {
         deletedCount += await (db.delete(db.transactions)
-              ..where((t) => t.id.equals(partner!.id!)))
+              ..where((t) => t.id.equals(partner.id!)))
             .go();
       }
 
@@ -138,6 +120,36 @@ class DriftTransactionRepository implements TransactionRepository {
 
       return deletedCount;
     });
+  }
+
+  @override
+  Future<TransactionItem?> findTransferPartner(TransactionItem tx) async {
+    if (tx.transferPartnerId != null) {
+      return getTransactionById(tx.transferPartnerId!);
+    }
+
+    // Fallback untuk transfer / potong catatan lama yang belum tertaut
+    final note = tx.note ?? '';
+    if (tx.id == null ||
+        !(note.startsWith('Transfer ke ') ||
+            note.startsWith('Transfer dari ') ||
+            note.startsWith('Setor impian: ') ||
+            note.startsWith('Menabung target: '))) {
+      return null;
+    }
+
+    // Pasangan selalu dicatat berurutan: pengeluaran dulu, lalu pemasukan.
+    // Nominal dan tanggal saja tidak cukup karena bisa cocok dengan transaksi lain.
+    final isExpense = tx.type == 'expense';
+    final row = await (db.select(db.transactions)
+          ..where((t) =>
+              t.id.equals(isExpense ? tx.id! + 1 : tx.id! - 1) &
+              t.type.equals(isExpense ? 'income' : 'expense') &
+              t.amount.equals(tx.amount) &
+              t.date.equals(tx.date) &
+              t.transferPartnerId.isNull()))
+        .getSingleOrNull();
+    return row != null ? _toItem(row) : null;
   }
 
   @override
@@ -272,7 +284,10 @@ class DriftTransactionRepository implements TransactionRepository {
       if (w != null) initial = w.initialBalance;
     }
     final rows = await (db.select(db.transactions)
-          ..where((t) => t.walletId.equals(walletId)))
+          ..where((t) =>
+              t.walletId.equals(walletId) &
+              // Setoran target adalah milik Duit Pencapaian, bukan saldo dompet
+              t.ledger.isNotValue('goal')))
         .get();
 
     int balance = initial;
@@ -411,9 +426,7 @@ class DriftTransactionRepository implements TransactionRepository {
             date: txDate,
             ledger: sourceLedger,
             goalId: goalId,
-            note: note != null && note.isNotEmpty
-                ? 'Setor impian: $goalName • $note'
-                : 'Setor impian: $goalName',
+            note: GoalDepositNote.outgoing(goalName, note),
             createdAt: DateTime.now(),
           ),
         );
@@ -430,9 +443,7 @@ class DriftTransactionRepository implements TransactionRepository {
           ledger: 'goal',
           goalId: goalId,
           transferPartnerId: outTxId,
-          note: note != null && note.isNotEmpty
-              ? 'Menabung target: $goalName • $note'
-              : 'Menabung target: $goalName',
+          note: GoalDepositNote.incoming(goalName, note),
           createdAt: DateTime.now(),
         ),
       );
@@ -443,6 +454,114 @@ class DriftTransactionRepository implements TransactionRepository {
         );
       }
     });
+  }
+
+  @override
+  Future<bool> updateGoalDeposit({
+    required int transactionId,
+    required int goalId,
+    required int amount,
+    int? sourceWalletId,
+    String? note,
+    required DateTime date,
+  }) async {
+    final goalRepo = _savingGoalRepository;
+    if (goalRepo == null) return false;
+
+    return await db.transaction(() async {
+      final tx = await getTransactionById(transactionId);
+      final newGoal = await goalRepo.getSavingGoalById(goalId);
+      if (tx == null || newGoal == null) return false;
+
+      final partner = await findTransferPartner(tx);
+      final incoming = tx.ledger == 'goal' ? tx : partner;
+      final outgoing = tx.ledger == 'goal' ? partner : tx;
+
+      // 1. Pindahkan progres target dari nominal lama ke nominal baru
+      final oldGoalId = incoming?.goalId ?? outgoing?.goalId;
+      if (oldGoalId == goalId) {
+        await _setGoalAmount(
+          goalRepo,
+          newGoal,
+          newGoal.currentAmount - tx.amount + amount,
+        );
+      } else {
+        final oldGoal = oldGoalId != null
+            ? await goalRepo.getSavingGoalById(oldGoalId)
+            : null;
+        if (oldGoal != null) {
+          await _setGoalAmount(
+            goalRepo,
+            oldGoal,
+            oldGoal.currentAmount - tx.amount,
+          );
+        }
+        await _setGoalAmount(goalRepo, newGoal, newGoal.currentAmount + amount);
+      }
+
+      // 2. Perbarui, buat, atau hapus potongan di Duit sumber
+      int? outgoingId;
+      if (sourceWalletId != null) {
+        final wallet = await _walletRepository?.getWalletById(sourceWalletId);
+        outgoingId = await _saveTransaction(
+          TransactionItem(
+            id: outgoing?.id,
+            type: 'expense',
+            amount: amount,
+            categoryId: outgoing?.categoryId ?? 9, // Lainnya
+            walletId: sourceWalletId,
+            date: date,
+            ledger: wallet?.ledger ?? outgoing?.ledger ?? 'daily',
+            goalId: goalId,
+            note: GoalDepositNote.outgoing(newGoal.name, note),
+            createdAt: outgoing?.createdAt ?? DateTime.now(),
+          ),
+        );
+      } else if (outgoing?.id != null) {
+        await (db.delete(db.transactions)
+              ..where((t) => t.id.equals(outgoing!.id!)))
+            .go();
+      }
+
+      // 3. Perbarui setoran di Duit Pencapaian dan tautkan kembali pasangannya
+      final incomingId = await _saveTransaction(
+        TransactionItem(
+          id: incoming?.id,
+          type: 'income',
+          amount: amount,
+          categoryId: incoming?.categoryId ?? 16,
+          walletId: newGoal.walletId,
+          date: date,
+          ledger: 'goal',
+          goalId: goalId,
+          transferPartnerId: outgoingId,
+          note: GoalDepositNote.incoming(newGoal.name, note),
+          createdAt: incoming?.createdAt ?? DateTime.now(),
+        ),
+      );
+      if (outgoingId != null) {
+        await (db.update(db.transactions)
+              ..where((t) => t.id.equals(outgoingId!)))
+            .write(TransactionsCompanion(transferPartnerId: Value(incomingId)));
+      }
+      return true;
+    });
+  }
+
+  Future<void> _setGoalAmount(
+    SavingGoalRepository goalRepo,
+    SavingGoalItem goal,
+    int amount,
+  ) async {
+    await goalRepo.updateSavingGoal(
+      goal.copyWith(currentAmount: amount < 0 ? 0 : amount),
+    );
+  }
+
+  Future<int> _saveTransaction(TransactionItem item) async {
+    if (item.id == null) return insertTransaction(item);
+    await updateTransaction(item);
+    return item.id!;
   }
 
   Future<int> _getAdjustmentCategoryId(String name, String type, String ledger) async {
