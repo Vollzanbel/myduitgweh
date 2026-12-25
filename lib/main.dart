@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import 'app.dart';
 import 'core/providers/app_state_provider.dart';
@@ -29,6 +30,9 @@ void main() {
     ErrorWidget.builder = (FlutterErrorDetails details) {
       return GlobalErrorView(details: details);
     };
+
+    // Font sudah ada di assets/fonts, tidak perlu mencari ke internet
+    GoogleFonts.config.allowRuntimeFetching = false;
 
     final prefsService = await PreferencesService.create();
 

@@ -155,14 +155,15 @@ class AboutScreen extends StatelessWidget {
                     const SizedBox(height: 14),
                     Text(
                       AboutText.authorBio,
+                      // Miringnya dibuat Flutter, jadi tidak perlu berkas font
+                      // tersendiri di assets/fonts
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 13,
                         height: 1.5,
-                        fontStyle: FontStyle.italic,
                         color: isDark
                             ? AppColors.darkTextSecondary
                             : AppColors.lightTextSecondary,
-                      ),
+                      ).copyWith(fontStyle: FontStyle.italic),
                     ),
                   ],
                 ),

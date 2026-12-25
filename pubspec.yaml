@@ -48,3 +48,5 @@ flutter:
   assets:
     - assets/images/
     - assets/icons/
+    # Dipakai oleh google_fonts, karena aplikasi tidak punya izin internet
+    - assets/fonts/
