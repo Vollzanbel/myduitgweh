@@ -52,8 +52,8 @@ v1.2.0 terpasang sebagai aplikasi terpisah di samping yang lama, jadi datanya di
 
 1. **Jangan copot aplikasi lama dulu.**
 2. Unduh `MyDuitGweh-arm64-v8a.apk` dari halaman **Releases**, lalu pasang.
-3. Buka aplikasi **lama**, masuk ke **Pengaturan**, pilih **Cadangkan Data (Backup)**.
-4. Di menu bagikan, pilih **Pulihkan ke MyDuitGweh**. Aplikasi baru terbuka dan menampilkan isi cadangan beserta saldonya.
+3. Buka aplikasi **lama**, masuk ke **Pengaturan**, pilih **Cadangkan Data (Backup)**, lalu ketuk **Lanjut**.
+4. Di menu bagikan, pilih **Pulihkan ke MyDuitGweh**. Aplikasi baru terbuka. Kalau yang muncul layar perkenalan, ketuk **Lewati**. Setelah itu isi cadangan ditampilkan beserta saldonya.
 5. Cocokkan saldonya dengan aplikasi lama, lalu ketuk **Pulihkan**.
 6. Lihat beberapa catatan di aplikasi baru. Kalau semuanya cocok, aplikasi lama boleh dicopot. Simpan berkas cadangannya di luar HP.
 

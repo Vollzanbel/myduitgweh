@@ -8,8 +8,8 @@ Semua perubahan penting pada aplikasi MyDuitGweh dicatat dalam dokumen ini.
 v1.2.0 terpasang sebagai aplikasi baru di samping yang lama, jadi datanya perlu dipindahkan satu kali. Mulai versi ini, pembaruan cukup dipasang di atas yang lama dan datanya tetap ada.
 
 1. Pasang v1.2.0. **Jangan copot aplikasi lama dulu.**
-2. Di aplikasi lama, buka **Pengaturan > Cadangkan Data (Backup)**, lalu pilih **Pulihkan ke MyDuitGweh** di menu bagikan. Jika pilihan itu tidak muncul, simpan berkasnya, lalu buka lewat **Pengaturan > Pulihkan Data** di aplikasi baru.
-3. Cocokkan saldo yang ditampilkan dengan aplikasi lama, lalu ketuk **Pulihkan**.
+2. Di aplikasi lama, buka **Pengaturan > Cadangkan Data (Backup)**, ketuk **Lanjut**, lalu pilih **Pulihkan ke MyDuitGweh** di menu bagikan. Jika pilihan itu tidak muncul, simpan berkasnya, lalu buka lewat **Pengaturan > Pulihkan Data** di aplikasi baru.
+3. Aplikasi baru terbuka. Ketuk **Lewati** jika muncul layar perkenalan. Cocokkan saldo yang ditampilkan dengan aplikasi lama, lalu ketuk **Pulihkan**.
 4. Setelah semua catatan cocok, aplikasi lama boleh dicopot. Simpan berkas cadangannya.
 
 **Jangan memakai "Pulihkan Data" di v1.1.0**, karena fitur itu menghilangkan saldo awal. Berkas cadangannya sendiri benar dan bisa dibaca v1.2.0.
