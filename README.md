@@ -7,8 +7,8 @@
 **Aplikasi pencatat keuangan pribadi 100% offline untuk Android — ringkas, privat, dan bergaya Neo-Brutalisme.**
 
 <p>
-  <a href="https://github.com/vollzanb3l-debug/myduitgweh/releases/latest">
-    <img src="https://img.shields.io/github/v/release/vollzanb3l-debug/myduitgweh?style=for-the-badge&label=Versi&color=FACC15&labelColor=141414" alt="Versi Terbaru" />
+  <a href="https://github.com/Vollzanbel/myduitgweh/releases/latest">
+    <img src="https://img.shields.io/github/v/release/Vollzanbel/myduitgweh?style=for-the-badge&label=Versi&color=FACC15&labelColor=141414" alt="Versi Terbaru" />
   </a>
   <img src="https://img.shields.io/badge/Platform-Android-34D399?style=for-the-badge&logo=android&logoColor=141414&labelColor=141414" alt="Android" />
   <img src="https://img.shields.io/badge/Flutter-Dart_3-4D96FF?style=for-the-badge&logo=flutter&logoColor=ffffff&labelColor=141414" alt="Flutter" />
@@ -18,11 +18,11 @@
 <br />
 
 <p>
-  <a href="https://github.com/vollzanb3l-debug/myduitgweh/releases/latest/download/MyDuitGweh-arm64-v8a.apk">
+  <a href="https://github.com/Vollzanbel/myduitgweh/releases/latest/download/MyDuitGweh-arm64-v8a.apk">
     <img src="https://img.shields.io/badge/Download_APK-Versi_Terbaru-FACC15?style=for-the-badge&logo=android&logoColor=141414&labelColor=141414" height="40" alt="Download APK Langsung" />
   </a>
   &nbsp;
-  <a href="https://github.com/vollzanb3l-debug/myduitgweh/releases">
+  <a href="https://github.com/Vollzanbel/myduitgweh/releases">
     <img src="https://img.shields.io/badge/Semua_Rilis-Releases-4D96FF?style=for-the-badge&logo=github&logoColor=ffffff&labelColor=141414" height="40" alt="Semua Rilis" />
   </a>
 </p>
@@ -66,9 +66,9 @@ Pilih versi APK yang sesuai dengan perangkat Android Anda (klik langsung untuk m
 
 | Paket APK | Rekomendasi Perangkat | Unduh Langsung |
 | :--- | :--- | :--- |
-| **`MyDuitGweh-arm64-v8a.apk`** | **Rekomendasi** — mayoritas HP Android modern (64-bit, ukuran paling ringan) | [Download APK](https://github.com/vollzanb3l-debug/myduitgweh/releases/latest/download/MyDuitGweh-arm64-v8a.apk) |
-| **`MyDuitGweh-armeabi-v7a.apk`** | HP Android lama (32-bit) | [Download APK](https://github.com/vollzanb3l-debug/myduitgweh/releases/latest/download/MyDuitGweh-armeabi-v7a.apk) |
-| **`MyDuitGweh-universal.apk`** | Semua perangkat Android (jika ragu memilih) | [Download APK](https://github.com/vollzanb3l-debug/myduitgweh/releases/latest/download/MyDuitGweh-universal.apk) |
+| **`MyDuitGweh-arm64-v8a.apk`** | **Rekomendasi** — mayoritas HP Android modern (64-bit, ukuran paling ringan) | [Download APK](https://github.com/Vollzanbel/myduitgweh/releases/latest/download/MyDuitGweh-arm64-v8a.apk) |
+| **`MyDuitGweh-armeabi-v7a.apk`** | HP Android lama (32-bit) | [Download APK](https://github.com/Vollzanbel/myduitgweh/releases/latest/download/MyDuitGweh-armeabi-v7a.apk) |
+| **`MyDuitGweh-universal.apk`** | Semua perangkat Android (jika ragu memilih) | [Download APK](https://github.com/Vollzanbel/myduitgweh/releases/latest/download/MyDuitGweh-universal.apk) |
 
 > **Pindah dari v1.1.0 atau yang lebih lama?** Versi `v1.2.0` ke atas terpasang sebagai aplikasi baru di samping yang lama. Jangan copot aplikasi lama sebelum datanya dipindahkan. Langkahnya ada di [`CHANGELOG.md`](CHANGELOG.md).
 >
@@ -107,7 +107,7 @@ Pastikan **Flutter SDK (`>= 3.16.0`)** sudah terpasang di perangkat Anda.
 
 ```bash
 # 1. Clone repositori
-git clone https://github.com/vollzanb3l-debug/myduitgweh.git
+git clone https://github.com/Vollzanbel/myduitgweh.git
 cd myduitgweh
 
 # 2. Pasang dependensi
@@ -128,6 +128,6 @@ Hasil APK release tersedia di `build/app/outputs/flutter-apk/`. Tanpa kunci rili
 
 <div align="center">
 
-Dibuat oleh **[Vollzanbel](https://github.com/vollzanb3l-debug)** • Proyek independen 100% offline.
+Dibuat oleh **[Vollzanbel](https://github.com/Vollzanbel)** • Proyek independen 100% offline.
 
 </div>
