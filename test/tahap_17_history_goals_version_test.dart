@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:myduitgweh/core/constants/about_text.dart';
 import 'package:myduitgweh/core/constants/backup_constants.dart';
 import 'package:myduitgweh/core/providers/app_state_provider.dart';
+import 'package:myduitgweh/core/services/backup_parser.dart';
 import 'package:myduitgweh/core/services/backup_service.dart';
 import 'package:myduitgweh/core/services/preferences_service.dart';
 import 'package:myduitgweh/data/database/app_database.dart';
@@ -20,6 +21,8 @@ import 'package:myduitgweh/data/repositories/drift_wallet_repository.dart';
 import 'package:myduitgweh/data/repositories/providers.dart';
 import 'package:myduitgweh/features/transactions/presentation/history_screen.dart';
 import 'package:myduitgweh/features/wallets/presentation/goals_ledger_screen.dart';
+
+import 'test_helpers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -49,11 +52,9 @@ void main() {
         savingGoalRepository: goalRepo,
       );
       backupService = BackupService(
-        walletRepo: walletRepo,
-        categoryRepo: categoryRepo,
-        goalRepo: goalRepo,
-        txRepo: txRepo,
+        db: db,
         prefs: prefsService,
+        copies: temporaryCopies(),
       );
       await walletRepo.ensureInternalWallets();
     });
@@ -210,9 +211,8 @@ void main() {
         },
       };
 
-      final result = await backupService.restoreBackup(jsonEncode(multiMonthBackup));
-      expect(result.success, isTrue);
-      expect(result.restoredTransactions, equals(3));
+      await backupService.restore(BackupParser.parse(jsonEncode(multiMonthBackup)));
+      expect(await txRepo.getAllTransactions(), hasLength(3));
 
       // Verifikasi query rentang tanggal untuk tiap bulan secara presisi
       final m1Start = DateTime(dateMonth1.year, dateMonth1.month, 1);

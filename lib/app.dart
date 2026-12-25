@@ -4,8 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/constants/app_constants.dart';
 import 'core/providers/app_state_provider.dart';
+import 'core/providers/backup_providers.dart';
 import 'core/routes/app_router.dart';
+import 'core/services/backup_service.dart';
 import 'core/theme/app_theme.dart';
+import 'features/backup/presentation/restore_dialog.dart';
 
 class MyDuitGwehApp extends ConsumerStatefulWidget {
   const MyDuitGwehApp({super.key});
@@ -17,15 +20,18 @@ class MyDuitGwehApp extends ConsumerStatefulWidget {
 class _MyDuitGwehAppState extends ConsumerState<MyDuitGwehApp>
     with WidgetsBindingObserver {
   DateTime? _pausedAt;
+  bool _isOfferingBackup = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    appRouter.routerDelegate.addListener(_offerIncomingBackup);
   }
 
   @override
   void dispose() {
+    appRouter.routerDelegate.removeListener(_offerIncomingBackup);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -34,19 +40,60 @@ class _MyDuitGwehAppState extends ConsumerState<MyDuitGwehApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
       _pausedAt = DateTime.now();
+      ref.read(autoBackupProvider).run();
     } else if (state == AppLifecycleState.resumed) {
-      if (_pausedAt != null) {
-        final elapsed = DateTime.now().difference(_pausedAt!);
-        final isPinEnabled = ref.read(isPinEnabledProvider);
-        if (isPinEnabled && elapsed >= const Duration(minutes: 1)) {
-          ref.read(isAppLockedProvider.notifier).state = true;
-          final currentLocation =
-              appRouter.routerDelegate.currentConfiguration.uri.toString();
-          if (currentLocation != '/kunci-pin' && currentLocation != '/') {
-            appRouter.push('/kunci-pin');
-          }
-        }
+      _lockAfterLongPause();
+      _offerIncomingBackup();
+    }
+  }
+
+  void _lockAfterLongPause() {
+    final pausedAt = _pausedAt;
+    if (pausedAt == null || !ref.read(isPinEnabledProvider)) return;
+    if (DateTime.now().difference(pausedAt) < const Duration(minutes: 1)) {
+      return;
+    }
+    final isLocked = ref.read(isAppLockedProvider.notifier);
+    // Layar kunci yang sudah tampil tidak ditumpuk lagi
+    if (isLocked.state) return;
+    isLocked.state = true;
+    appRouter.push('/kunci-pin');
+  }
+
+  /// Menawarkan cadangan yang dikirim dari aplikasi lain begitu pengguna
+  /// melewati kunci PIN, atau saat pengguna baru diminta mengisi nama.
+  Future<void> _offerIncomingBackup() async {
+    const allowedPages = {
+      '/beranda',
+      '/riwayat',
+      '/statistik',
+      '/dompet',
+      '/nama',
+    };
+    final page = appRouter.routerDelegate.currentConfiguration.uri.path;
+    if (_isOfferingBackup ||
+        !allowedPages.contains(page) ||
+        ref.read(isAppLockedProvider)) {
+      return;
+    }
+
+    _isOfferingBackup = true;
+    try {
+      final incoming = ref.read(incomingBackupProvider);
+      if (!await incoming.isWaiting()) return;
+      final context = appRouter.routerDelegate.navigatorKey.currentContext;
+      if (context == null || !context.mounted) return;
+
+      final isRestored = await readAndRestoreBackup(
+        context,
+        () async => BackupService.read(await incoming.take()),
+      );
+      if (isRestored && page == '/nama' && mounted) {
+        final hasName = ref.read(userNameProvider).isNotEmpty;
+        if (hasName) appRouter.go('/pilihan-pin');
       }
+    } finally {
+      _isOfferingBackup = false;
     }
   }
 

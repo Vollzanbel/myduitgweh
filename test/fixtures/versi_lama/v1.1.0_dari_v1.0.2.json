@@ -1,0 +1,969 @@
+{
+  "appName": "MyDuitGweh",
+  "backupVersion": 3,
+  "appVersion": "1.1.0",
+  "createdAt": "2026-12-25T20:13:12.984038",
+  "preferences": {
+    "userName": "Budi Contoh",
+    "themeMode": "dark",
+    "activeDuitKey": "tabungan",
+    "isBalanceHidden": false,
+    "historyFilter": "monthly",
+    "hideBalance": {
+      "utama": false,
+      "saldo": true,
+      "tabungan": false,
+      "pencapaian": false,
+      "semua": false
+    }
+  },
+  "wallets": [
+    {
+      "id": 1,
+      "name": "Uang Utama",
+      "type": "daily",
+      "ledger": "daily",
+      "initial_balance": 0,
+      "created_at": "2026-12-25T20:13:12.000"
+    },
+    {
+      "id": 2,
+      "name": "Duit Saldo",
+      "type": "balance",
+      "ledger": "balance",
+      "initial_balance": 0,
+      "created_at": "2026-12-25T20:13:12.000"
+    },
+    {
+      "id": 3,
+      "name": "Duit Tabungan",
+      "type": "saving",
+      "ledger": "saving",
+      "initial_balance": 0,
+      "created_at": "2026-12-25T20:13:12.000"
+    }
+  ],
+  "categories": [
+    {
+      "id": 1,
+      "name": "Makan & Minum",
+      "icon": "restaurant_rounded",
+      "color_hex": "#FF7675",
+      "type": "expense",
+      "ledger": "daily"
+    },
+    {
+      "id": 2,
+      "name": "Transport",
+      "icon": "directions_car_rounded",
+      "color_hex": "#74B9FF",
+      "type": "expense",
+      "ledger": "daily"
+    },
+    {
+      "id": 3,
+      "name": "Jajan",
+      "icon": "fastfood_rounded",
+      "color_hex": "#FFA502",
+      "type": "expense",
+      "ledger": "daily"
+    },
+    {
+      "id": 4,
+      "name": "Pulsa & Paket Data",
+      "icon": "phone_android_rounded",
+      "color_hex": "#00CEC9",
+      "type": "expense",
+      "ledger": "daily"
+    },
+    {
+      "id": 5,
+      "name": "Belanja",
+      "icon": "shopping_bag_rounded",
+      "color_hex": "#FDCB6E",
+      "type": "expense",
+      "ledger": "daily"
+    },
+    {
+      "id": 6,
+      "name": "Hiburan",
+      "icon": "sports_esports_rounded",
+      "color_hex": "#A29BFE",
+      "type": "expense",
+      "ledger": "daily"
+    },
+    {
+      "id": 7,
+      "name": "Pendidikan",
+      "icon": "school_rounded",
+      "color_hex": "#0984E3",
+      "type": "expense",
+      "ledger": "daily"
+    },
+    {
+      "id": 8,
+      "name": "Kesehatan",
+      "icon": "medical_services_rounded",
+      "color_hex": "#00B894",
+      "type": "expense",
+      "ledger": "daily"
+    },
+    {
+      "id": 9,
+      "name": "Lainnya",
+      "icon": "more_horiz_rounded",
+      "color_hex": "#B2BEC3",
+      "type": "expense",
+      "ledger": "daily"
+    },
+    {
+      "id": 10,
+      "name": "Uang Saku",
+      "icon": "savings_rounded",
+      "color_hex": "#F9A826",
+      "type": "income",
+      "ledger": "daily"
+    },
+    {
+      "id": 11,
+      "name": "Gaji",
+      "icon": "payments_rounded",
+      "color_hex": "#00B894",
+      "type": "income",
+      "ledger": "daily"
+    },
+    {
+      "id": 12,
+      "name": "Bonus",
+      "icon": "card_giftcard_rounded",
+      "color_hex": "#6C5CE7",
+      "type": "income",
+      "ledger": "daily"
+    },
+    {
+      "id": 13,
+      "name": "Hadiah",
+      "icon": "redeem_rounded",
+      "color_hex": "#FD79A8",
+      "type": "income",
+      "ledger": "daily"
+    },
+    {
+      "id": 14,
+      "name": "Lainnya",
+      "icon": "more_horiz_rounded",
+      "color_hex": "#B2BEC3",
+      "type": "income",
+      "ledger": "daily"
+    },
+    {
+      "id": 15,
+      "name": "Tunai",
+      "icon": "payments_rounded",
+      "color_hex": "#2ED573",
+      "type": "income",
+      "ledger": "balance"
+    },
+    {
+      "id": 16,
+      "name": "Bank",
+      "icon": "account_balance_rounded",
+      "color_hex": "#1E90FF",
+      "type": "income",
+      "ledger": "balance"
+    },
+    {
+      "id": 17,
+      "name": "E-Wallet",
+      "icon": "account_balance_wallet_rounded",
+      "color_hex": "#9B59B6",
+      "type": "income",
+      "ledger": "balance"
+    },
+    {
+      "id": 18,
+      "name": "Transfer Masuk",
+      "icon": "arrow_downward_rounded",
+      "color_hex": "#00B894",
+      "type": "income",
+      "ledger": "balance"
+    },
+    {
+      "id": 19,
+      "name": "Isi Saldo",
+      "icon": "add_circle_outline_rounded",
+      "color_hex": "#F39C12",
+      "type": "income",
+      "ledger": "balance"
+    },
+    {
+      "id": 20,
+      "name": "Gaji",
+      "icon": "monetization_on_rounded",
+      "color_hex": "#27AE60",
+      "type": "income",
+      "ledger": "balance"
+    },
+    {
+      "id": 21,
+      "name": "Lainnya",
+      "icon": "more_horiz_rounded",
+      "color_hex": "#B2BEC3",
+      "type": "income",
+      "ledger": "balance"
+    },
+    {
+      "id": 22,
+      "name": "Tunai",
+      "icon": "payments_rounded",
+      "color_hex": "#FF7675",
+      "type": "expense",
+      "ledger": "balance"
+    },
+    {
+      "id": 23,
+      "name": "Bank",
+      "icon": "account_balance_rounded",
+      "color_hex": "#3498DB",
+      "type": "expense",
+      "ledger": "balance"
+    },
+    {
+      "id": 24,
+      "name": "E-Wallet",
+      "icon": "account_balance_wallet_rounded",
+      "color_hex": "#E056FD",
+      "type": "expense",
+      "ledger": "balance"
+    },
+    {
+      "id": 25,
+      "name": "Tagihan",
+      "icon": "receipt_long_rounded",
+      "color_hex": "#E17055",
+      "type": "expense",
+      "ledger": "balance"
+    },
+    {
+      "id": 26,
+      "name": "Transfer Keluar",
+      "icon": "arrow_upward_rounded",
+      "color_hex": "#FF4757",
+      "type": "expense",
+      "ledger": "balance"
+    },
+    {
+      "id": 27,
+      "name": "Biaya Admin",
+      "icon": "credit_card_rounded",
+      "color_hex": "#747D8C",
+      "type": "expense",
+      "ledger": "balance"
+    },
+    {
+      "id": 28,
+      "name": "Lainnya",
+      "icon": "more_horiz_rounded",
+      "color_hex": "#B2BEC3",
+      "type": "expense",
+      "ledger": "balance"
+    },
+    {
+      "id": 29,
+      "name": "Setoran",
+      "icon": "add_circle_outline_rounded",
+      "color_hex": "#00B894",
+      "type": "income",
+      "ledger": "saving"
+    },
+    {
+      "id": 30,
+      "name": "Bunga/Bonus",
+      "icon": "trending_up_rounded",
+      "color_hex": "#F9A826",
+      "type": "income",
+      "ledger": "saving"
+    },
+    {
+      "id": 31,
+      "name": "Lainnya",
+      "icon": "more_horiz_rounded",
+      "color_hex": "#B2BEC3",
+      "type": "income",
+      "ledger": "saving"
+    },
+    {
+      "id": 32,
+      "name": "Penarikan",
+      "icon": "remove_circle_outline_rounded",
+      "color_hex": "#FF7675",
+      "type": "expense",
+      "ledger": "saving"
+    },
+    {
+      "id": 33,
+      "name": "Lainnya",
+      "icon": "more_horiz_rounded",
+      "color_hex": "#B2BEC3",
+      "type": "expense",
+      "ledger": "saving"
+    },
+    {
+      "id": 34,
+      "name": "Tambah Saldo",
+      "icon": "add_circle_rounded",
+      "color_hex": "#2ECC71",
+      "type": "income",
+      "ledger": "all"
+    },
+    {
+      "id": 35,
+      "name": "Penyesuaian Saldo",
+      "icon": "tune_rounded",
+      "color_hex": "#3B82F6",
+      "type": "income",
+      "ledger": "all"
+    },
+    {
+      "id": 36,
+      "name": "Penyesuaian Saldo",
+      "icon": "tune_rounded",
+      "color_hex": "#EB5757",
+      "type": "expense",
+      "ledger": "all"
+    },
+    {
+      "id": 37,
+      "name": "Kopi & Nongkrong",
+      "icon": "star_rounded",
+      "color_hex": "#6C5CE7",
+      "type": "expense",
+      "ledger": "daily"
+    },
+    {
+      "id": 38,
+      "name": "Arisan",
+      "icon": "star_rounded",
+      "color_hex": "#00CEC9",
+      "type": "income",
+      "ledger": "saving"
+    }
+  ],
+  "transactions": [
+    {
+      "id": 38,
+      "type": "income",
+      "amount": 66500,
+      "category_id": 38,
+      "wallet_id": 3,
+      "date": "2026-10-24T02:15:00.000",
+      "note": null,
+      "ledger": "saving",
+      "created_at": "2026-10-24T02:18:00.000"
+    },
+    {
+      "id": 37,
+      "type": "expense",
+      "amount": 65000,
+      "category_id": 37,
+      "wallet_id": 1,
+      "date": "2026-10-21T21:15:00.000",
+      "note": null,
+      "ledger": "daily",
+      "created_at": "2026-10-21T21:18:00.000"
+    },
+    {
+      "id": 36,
+      "type": "expense",
+      "amount": 63500,
+      "category_id": 36,
+      "wallet_id": 2,
+      "date": "2026-10-19T16:15:00.000",
+      "note": null,
+      "ledger": "balance",
+      "created_at": "2026-10-19T16:18:00.000"
+    },
+    {
+      "id": 35,
+      "type": "income",
+      "amount": 62000,
+      "category_id": 35,
+      "wallet_id": 2,
+      "date": "2026-10-17T11:15:00.000",
+      "note": null,
+      "ledger": "balance",
+      "created_at": "2026-10-17T11:18:00.000"
+    },
+    {
+      "id": 34,
+      "type": "income",
+      "amount": 60500,
+      "category_id": 34,
+      "wallet_id": 2,
+      "date": "2026-10-15T06:15:00.000",
+      "note": null,
+      "ledger": "balance",
+      "created_at": "2026-10-15T06:18:00.000"
+    },
+    {
+      "id": 33,
+      "type": "expense",
+      "amount": 59000,
+      "category_id": 33,
+      "wallet_id": 3,
+      "date": "2026-10-13T01:15:00.000",
+      "note": null,
+      "ledger": "saving",
+      "created_at": "2026-10-13T01:18:00.000"
+    },
+    {
+      "id": 32,
+      "type": "expense",
+      "amount": 57500,
+      "category_id": 32,
+      "wallet_id": 3,
+      "date": "2026-10-10T20:15:00.000",
+      "note": null,
+      "ledger": "saving",
+      "created_at": "2026-10-10T20:18:00.000"
+    },
+    {
+      "id": 31,
+      "type": "income",
+      "amount": 56000,
+      "category_id": 31,
+      "wallet_id": 3,
+      "date": "2026-10-08T15:15:00.000",
+      "note": null,
+      "ledger": "saving",
+      "created_at": "2026-10-08T15:18:00.000"
+    },
+    {
+      "id": 30,
+      "type": "income",
+      "amount": 54500,
+      "category_id": 30,
+      "wallet_id": 3,
+      "date": "2026-10-06T10:15:00.000",
+      "note": null,
+      "ledger": "saving",
+      "created_at": "2026-10-06T10:18:00.000"
+    },
+    {
+      "id": 29,
+      "type": "income",
+      "amount": 53000,
+      "category_id": 29,
+      "wallet_id": 3,
+      "date": "2026-10-04T05:15:00.000",
+      "note": null,
+      "ledger": "saving",
+      "created_at": "2026-10-04T05:18:00.000"
+    },
+    {
+      "id": 28,
+      "type": "expense",
+      "amount": 51500,
+      "category_id": 28,
+      "wallet_id": 2,
+      "date": "2026-10-02T00:15:00.000",
+      "note": null,
+      "ledger": "balance",
+      "created_at": "2026-10-02T00:18:00.000"
+    },
+    {
+      "id": 27,
+      "type": "expense",
+      "amount": 50000,
+      "category_id": 27,
+      "wallet_id": 2,
+      "date": "2026-09-29T19:15:00.000",
+      "note": null,
+      "ledger": "balance",
+      "created_at": "2026-09-29T19:18:00.000"
+    },
+    {
+      "id": 26,
+      "type": "expense",
+      "amount": 48500,
+      "category_id": 26,
+      "wallet_id": 2,
+      "date": "2026-09-27T14:15:00.000",
+      "note": null,
+      "ledger": "balance",
+      "created_at": "2026-09-27T14:18:00.000"
+    },
+    {
+      "id": 53,
+      "type": "expense",
+      "amount": 75500,
+      "category_id": 36,
+      "wallet_id": 3,
+      "date": "2026-09-26T10:00:00.000",
+      "note": "Penyesuaian Saldo",
+      "ledger": "saving",
+      "created_at": "2026-12-25T20:05:48.000"
+    },
+    {
+      "id": 52,
+      "type": "income",
+      "amount": 400000,
+      "category_id": 34,
+      "wallet_id": 2,
+      "date": "2026-09-25T10:00:00.000",
+      "note": "gajian",
+      "ledger": "balance",
+      "created_at": "2026-12-25T20:05:48.000"
+    },
+    {
+      "id": 25,
+      "type": "expense",
+      "amount": 47000,
+      "category_id": 25,
+      "wallet_id": 2,
+      "date": "2026-09-25T09:15:00.000",
+      "note": null,
+      "ledger": "balance",
+      "created_at": "2026-09-25T09:18:00.000"
+    },
+    {
+      "id": 24,
+      "type": "expense",
+      "amount": 45500,
+      "category_id": 24,
+      "wallet_id": 2,
+      "date": "2026-09-23T04:15:00.000",
+      "note": null,
+      "ledger": "balance",
+      "created_at": "2026-09-23T04:18:00.000"
+    },
+    {
+      "id": 23,
+      "type": "expense",
+      "amount": 44000,
+      "category_id": 23,
+      "wallet_id": 2,
+      "date": "2026-09-20T23:15:00.000",
+      "note": null,
+      "ledger": "balance",
+      "created_at": "2026-09-20T23:18:00.000"
+    },
+    {
+      "id": 22,
+      "type": "expense",
+      "amount": 42500,
+      "category_id": 22,
+      "wallet_id": 2,
+      "date": "2026-09-18T18:15:00.000",
+      "note": null,
+      "ledger": "balance",
+      "created_at": "2026-09-18T18:18:00.000"
+    },
+    {
+      "id": 21,
+      "type": "income",
+      "amount": 41000,
+      "category_id": 21,
+      "wallet_id": 2,
+      "date": "2026-09-16T13:15:00.000",
+      "note": null,
+      "ledger": "balance",
+      "created_at": "2026-09-16T13:18:00.000"
+    },
+    {
+      "id": 20,
+      "type": "income",
+      "amount": 39500,
+      "category_id": 20,
+      "wallet_id": 2,
+      "date": "2026-09-14T08:15:00.000",
+      "note": null,
+      "ledger": "balance",
+      "created_at": "2026-09-14T08:18:00.000"
+    },
+    {
+      "id": 19,
+      "type": "income",
+      "amount": 38000,
+      "category_id": 19,
+      "wallet_id": 2,
+      "date": "2026-09-12T03:15:00.000",
+      "note": null,
+      "ledger": "balance",
+      "created_at": "2026-09-12T03:18:00.000"
+    },
+    {
+      "id": 18,
+      "type": "income",
+      "amount": 36500,
+      "category_id": 18,
+      "wallet_id": 2,
+      "date": "2026-09-09T22:15:00.000",
+      "note": null,
+      "ledger": "balance",
+      "created_at": "2026-09-09T22:18:00.000"
+    },
+    {
+      "id": 50,
+      "type": "expense",
+      "amount": 60000,
+      "category_id": 9,
+      "wallet_id": 1,
+      "date": "2026-09-09T07:00:00.000",
+      "note": "Setor impian: Target Batal",
+      "ledger": "daily",
+      "goal_id": 3,
+      "created_at": "2026-12-25T20:05:48.000"
+    },
+    {
+      "id": 51,
+      "type": "income",
+      "amount": 60000,
+      "category_id": 16,
+      "wallet_id": 1,
+      "date": "2026-09-09T07:00:00.000",
+      "note": "Menabung target: Target Batal",
+      "ledger": "goal",
+      "goal_id": 3,
+      "created_at": "2026-12-25T20:05:48.000"
+    },
+    {
+      "id": 46,
+      "type": "expense",
+      "amount": 50000,
+      "category_id": 9,
+      "wallet_id": 3,
+      "date": "2026-09-08T07:00:00.000",
+      "note": "Setor impian: Liburan",
+      "ledger": "saving",
+      "goal_id": 2,
+      "created_at": "2026-12-25T20:05:48.000"
+    },
+    {
+      "id": 47,
+      "type": "income",
+      "amount": 50000,
+      "category_id": 16,
+      "wallet_id": 1,
+      "date": "2026-09-08T07:00:00.000",
+      "note": "Menabung target: Liburan",
+      "ledger": "goal",
+      "goal_id": 2,
+      "created_at": "2026-12-25T20:05:48.000"
+    },
+    {
+      "id": 48,
+      "type": "expense",
+      "amount": 50000,
+      "category_id": 9,
+      "wallet_id": 3,
+      "date": "2026-09-08T07:00:00.000",
+      "note": "Setor impian: Liburan",
+      "ledger": "saving",
+      "goal_id": 2,
+      "created_at": "2026-12-25T20:05:48.000"
+    },
+    {
+      "id": 49,
+      "type": "income",
+      "amount": 50000,
+      "category_id": 16,
+      "wallet_id": 1,
+      "date": "2026-09-08T07:00:00.000",
+      "note": "Menabung target: Liburan",
+      "ledger": "goal",
+      "goal_id": 2,
+      "created_at": "2026-12-25T20:05:48.000"
+    },
+    {
+      "id": 17,
+      "type": "income",
+      "amount": 35000,
+      "category_id": 17,
+      "wallet_id": 2,
+      "date": "2026-09-07T17:15:00.000",
+      "note": null,
+      "ledger": "balance",
+      "created_at": "2026-09-07T17:18:00.000"
+    },
+    {
+      "id": 44,
+      "type": "expense",
+      "amount": 300000,
+      "category_id": 9,
+      "wallet_id": 1,
+      "date": "2026-09-07T07:00:00.000",
+      "note": "Setor impian: Liburan",
+      "ledger": "daily",
+      "goal_id": 2,
+      "created_at": "2026-12-25T20:05:48.000"
+    },
+    {
+      "id": 45,
+      "type": "income",
+      "amount": 300000,
+      "category_id": 16,
+      "wallet_id": 1,
+      "date": "2026-09-07T07:00:00.000",
+      "note": "Menabung target: Liburan",
+      "ledger": "goal",
+      "goal_id": 2,
+      "created_at": "2026-12-25T20:05:48.000"
+    },
+    {
+      "id": 43,
+      "type": "income",
+      "amount": 125000,
+      "category_id": 16,
+      "wallet_id": 1,
+      "date": "2026-09-06T07:00:00.000",
+      "note": "Menabung target: Laptop Kerja",
+      "ledger": "goal",
+      "goal_id": 1,
+      "created_at": "2026-12-25T20:05:48.000"
+    },
+    {
+      "id": 41,
+      "type": "expense",
+      "amount": 750000,
+      "category_id": 9,
+      "wallet_id": 2,
+      "date": "2026-09-05T19:30:00.000",
+      "note": "Setor impian: Laptop Kerja • setoran pertama",
+      "ledger": "balance",
+      "goal_id": 1,
+      "created_at": "2026-12-25T20:05:48.000"
+    },
+    {
+      "id": 42,
+      "type": "income",
+      "amount": 750000,
+      "category_id": 16,
+      "wallet_id": 1,
+      "date": "2026-09-05T19:30:00.000",
+      "note": "Menabung target: Laptop Kerja • setoran pertama",
+      "ledger": "goal",
+      "goal_id": 1,
+      "created_at": "2026-12-25T20:05:48.000"
+    },
+    {
+      "id": 16,
+      "type": "income",
+      "amount": 33500,
+      "category_id": 16,
+      "wallet_id": 2,
+      "date": "2026-09-05T12:15:00.000",
+      "note": null,
+      "ledger": "balance",
+      "created_at": "2026-09-05T12:18:00.000"
+    },
+    {
+      "id": 15,
+      "type": "income",
+      "amount": 32000,
+      "category_id": 15,
+      "wallet_id": 2,
+      "date": "2026-09-03T07:15:00.000",
+      "note": null,
+      "ledger": "balance",
+      "created_at": "2026-09-03T07:18:00.000"
+    },
+    {
+      "id": 39,
+      "type": "expense",
+      "amount": 200000,
+      "category_id": 20,
+      "wallet_id": 1,
+      "date": "2026-09-01T08:00:00.000",
+      "note": "Transfer ke Duit Tabungan • nabung mingguan",
+      "ledger": "daily",
+      "created_at": "2026-12-25T20:05:48.000"
+    },
+    {
+      "id": 40,
+      "type": "income",
+      "amount": 200000,
+      "category_id": 16,
+      "wallet_id": 3,
+      "date": "2026-09-01T08:00:00.000",
+      "note": "Transfer dari Uang Utama • nabung mingguan",
+      "ledger": "saving",
+      "created_at": "2026-12-25T20:05:48.000"
+    },
+    {
+      "id": 14,
+      "type": "income",
+      "amount": 30500,
+      "category_id": 14,
+      "wallet_id": 1,
+      "date": "2026-09-01T02:15:00.000",
+      "note": null,
+      "ledger": "daily",
+      "created_at": "2026-09-01T02:18:00.000"
+    },
+    {
+      "id": 13,
+      "type": "income",
+      "amount": 29000,
+      "category_id": 13,
+      "wallet_id": 1,
+      "date": "2026-08-29T21:15:00.000",
+      "note": null,
+      "ledger": "daily",
+      "created_at": "2026-08-29T21:18:00.000"
+    },
+    {
+      "id": 12,
+      "type": "income",
+      "amount": 27500,
+      "category_id": 12,
+      "wallet_id": 1,
+      "date": "2026-08-27T16:15:00.000",
+      "note": null,
+      "ledger": "daily",
+      "created_at": "2026-08-27T16:18:00.000"
+    },
+    {
+      "id": 11,
+      "type": "income",
+      "amount": 26000,
+      "category_id": 11,
+      "wallet_id": 1,
+      "date": "2026-08-25T11:15:00.000",
+      "note": null,
+      "ledger": "daily",
+      "created_at": "2026-08-25T11:18:00.000"
+    },
+    {
+      "id": 10,
+      "type": "income",
+      "amount": 24500,
+      "category_id": 10,
+      "wallet_id": 1,
+      "date": "2026-08-23T06:15:00.000",
+      "note": null,
+      "ledger": "daily",
+      "created_at": "2026-08-23T06:18:00.000"
+    },
+    {
+      "id": 9,
+      "type": "expense",
+      "amount": 23000,
+      "category_id": 9,
+      "wallet_id": 1,
+      "date": "2026-08-21T01:15:00.000",
+      "note": null,
+      "ledger": "daily",
+      "created_at": "2026-08-21T01:18:00.000"
+    },
+    {
+      "id": 8,
+      "type": "expense",
+      "amount": 21500,
+      "category_id": 8,
+      "wallet_id": 1,
+      "date": "2026-08-18T20:15:00.000",
+      "note": null,
+      "ledger": "daily",
+      "created_at": "2026-08-18T20:18:00.000"
+    },
+    {
+      "id": 7,
+      "type": "expense",
+      "amount": 20000,
+      "category_id": 7,
+      "wallet_id": 1,
+      "date": "2026-08-16T15:15:00.000",
+      "note": null,
+      "ledger": "daily",
+      "created_at": "2026-08-16T15:18:00.000"
+    },
+    {
+      "id": 6,
+      "type": "expense",
+      "amount": 18500,
+      "category_id": 6,
+      "wallet_id": 1,
+      "date": "2026-08-14T10:15:00.000",
+      "note": null,
+      "ledger": "daily",
+      "created_at": "2026-08-14T10:18:00.000"
+    },
+    {
+      "id": 5,
+      "type": "expense",
+      "amount": 17000,
+      "category_id": 5,
+      "wallet_id": 1,
+      "date": "2026-08-12T05:15:00.000",
+      "note": null,
+      "ledger": "daily",
+      "created_at": "2026-08-12T05:18:00.000"
+    },
+    {
+      "id": 4,
+      "type": "expense",
+      "amount": 15500,
+      "category_id": 4,
+      "wallet_id": 1,
+      "date": "2026-08-10T00:15:00.000",
+      "note": null,
+      "ledger": "daily",
+      "created_at": "2026-08-10T00:18:00.000"
+    },
+    {
+      "id": 3,
+      "type": "expense",
+      "amount": 14000,
+      "category_id": 3,
+      "wallet_id": 1,
+      "date": "2026-08-07T19:15:00.000",
+      "note": null,
+      "ledger": "daily",
+      "created_at": "2026-08-07T19:18:00.000"
+    },
+    {
+      "id": 2,
+      "type": "expense",
+      "amount": 12500,
+      "category_id": 2,
+      "wallet_id": 1,
+      "date": "2026-08-05T14:15:00.000",
+      "note": null,
+      "ledger": "daily",
+      "created_at": "2026-08-05T14:18:00.000"
+    },
+    {
+      "id": 1,
+      "type": "expense",
+      "amount": 11000,
+      "category_id": 1,
+      "wallet_id": 1,
+      "date": "2026-08-03T09:15:00.000",
+      "note": null,
+      "ledger": "daily",
+      "created_at": "2026-08-03T09:18:00.000"
+    }
+  ],
+  "savingGoals": [
+    {
+      "id": 1,
+      "name": "Laptop Kerja",
+      "target_amount": 0,
+      "current_amount": 875000,
+      "deadline": "2027-06-01T00:00:00.000",
+      "icon": "laptop_rounded",
+      "wallet_id": 1,
+      "note": "warna abu-abu"
+    },
+    {
+      "id": 2,
+      "name": "Liburan",
+      "target_amount": 0,
+      "current_amount": 400000,
+      "deadline": "2027-12-25T20:13:12.000",
+      "icon": "beach_access_rounded",
+      "wallet_id": 1
+    }
+  ]
+}

@@ -18,7 +18,7 @@ import 'drift_wallet_repository.dart';
 // Database Provider
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();
-  ref.onDispose(() => db.close());
+  ref.onDispose(() => db.close().ignore());
   return db;
 });
 

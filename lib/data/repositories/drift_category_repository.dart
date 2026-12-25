@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
-import '../database/initial_data.dart';
+import '../database/row_mapping.dart';
 import '../models/category_model.dart';
 import 'category_repository.dart';
 
@@ -10,31 +10,9 @@ class DriftCategoryRepository implements CategoryRepository {
 
   DriftCategoryRepository(this.db);
 
-  CategoryItem _toItem(Category c) {
-    return CategoryItem(
-      id: c.id,
-      name: c.name,
-      icon: c.icon,
-      colorHex: c.colorHex,
-      type: c.type,
-      ledger: c.ledger,
-    );
-  }
-
   @override
   Future<int> insertCategory(CategoryItem category) async {
-    return await db.into(db.categories).insert(
-          CategoriesCompanion(
-            id: category.id != null
-                ? Value(category.id!)
-                : const Value.absent(),
-            name: Value(category.name),
-            icon: Value(category.icon),
-            colorHex: Value(category.colorHex),
-            type: Value(category.type),
-            ledger: Value(category.ledger),
-          ),
-        );
+    return await db.into(db.categories).insert(category.toCompanion());
   }
 
   @override
@@ -64,13 +42,13 @@ class DriftCategoryRepository implements CategoryRepository {
     final row = await (db.select(db.categories)
           ..where((t) => t.id.equals(id)))
         .getSingleOrNull();
-    return row != null ? _toItem(row) : null;
+    return row?.toItem();
   }
 
   @override
   Future<List<CategoryItem>> getAllCategories() async {
     final rows = await db.select(db.categories).get();
-    return rows.map(_toItem).toList();
+    return rows.map((c) => c.toItem()).toList();
   }
 
   @override
@@ -78,7 +56,7 @@ class DriftCategoryRepository implements CategoryRepository {
     return db
         .select(db.categories)
         .watch()
-        .map((rows) => rows.map(_toItem).toList());
+        .map((rows) => rows.map((c) => c.toItem()).toList());
   }
 
   @override
@@ -90,7 +68,7 @@ class DriftCategoryRepository implements CategoryRepository {
       query.where((t) => t.type.equals(type));
     }
     final rows = await query.get();
-    return rows.map(_toItem).toList();
+    return rows.map((c) => c.toItem()).toList();
   }
 
   @override
@@ -101,32 +79,19 @@ class DriftCategoryRepository implements CategoryRepository {
     if (type != null) {
       query.where((t) => t.type.equals(type));
     }
-    return query.watch().map((rows) => rows.map(_toItem).toList());
+    return query.watch().map((rows) => rows.map((c) => c.toItem()).toList());
   }
 
   @override
   Stream<List<CategoryItem>> watchCategoriesByType(String type) {
     return (db.select(db.categories)..where((t) => t.type.equals(type)))
         .watch()
-        .map((rows) => rows.map(_toItem).toList());
+        .map((rows) => rows.map((c) => c.toItem()).toList());
   }
 
   @override
   Future<List<CategoryItem>> getCategoriesByType(String type) async {
     final rows = await (db.select(db.categories)..where((t) => t.type.equals(type))).get();
-    return rows.map(_toItem).toList();
-  }
-
-  @override
-  void clearAll() {
-    db.delete(db.categories).go();
-  }
-
-  @override
-  void resetToInitial() async {
-    await db.delete(db.categories).go();
-    for (final c in InitialData.defaultCategories) {
-      await insertCategory(c);
-    }
+    return rows.map((c) => c.toItem()).toList();
   }
 }

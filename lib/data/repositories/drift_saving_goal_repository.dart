@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
+import '../database/row_mapping.dart';
 import '../models/saving_goal_model.dart';
 import 'saving_goal_repository.dart';
 
@@ -9,35 +10,9 @@ class DriftSavingGoalRepository implements SavingGoalRepository {
 
   DriftSavingGoalRepository(this.db);
 
-  SavingGoalItem _toItem(SavingGoal g) {
-    return SavingGoalItem(
-      id: g.id,
-      name: g.name,
-      targetAmount: g.targetAmount,
-      currentAmount: g.currentAmount,
-      deadline: g.deadline,
-      icon: g.icon ?? 'flag_rounded',
-      walletId: g.walletId,
-      note: g.note,
-    );
-  }
-
   @override
   Future<int> insertSavingGoal(SavingGoalItem savingGoal) async {
-    return await db.into(db.savingGoals).insert(
-          SavingGoalsCompanion(
-            id: savingGoal.id != null
-                ? Value(savingGoal.id!)
-                : const Value.absent(),
-            name: Value(savingGoal.name),
-            targetAmount: Value(savingGoal.targetAmount),
-            currentAmount: Value(savingGoal.currentAmount),
-            deadline: Value(savingGoal.deadline),
-            icon: Value(savingGoal.icon),
-            walletId: Value(savingGoal.walletId),
-            note: Value(savingGoal.note),
-          ),
-        );
+    return await db.into(db.savingGoals).insert(savingGoal.toCompanion());
   }
 
   @override
@@ -69,13 +44,13 @@ class DriftSavingGoalRepository implements SavingGoalRepository {
     final row = await (db.select(db.savingGoals)
           ..where((t) => t.id.equals(id)))
         .getSingleOrNull();
-    return row != null ? _toItem(row) : null;
+    return row?.toItem();
   }
 
   @override
   Future<List<SavingGoalItem>> getAllSavingGoals() async {
     final rows = await db.select(db.savingGoals).get();
-    return rows.map(_toItem).toList();
+    return rows.map((g) => g.toItem()).toList();
   }
 
   @override
@@ -83,7 +58,7 @@ class DriftSavingGoalRepository implements SavingGoalRepository {
     return db
         .select(db.savingGoals)
         .watch()
-        .map((rows) => rows.map(_toItem).toList());
+        .map((rows) => rows.map((g) => g.toItem()).toList());
   }
 
   @override
@@ -113,10 +88,5 @@ class DriftSavingGoalRepository implements SavingGoalRepository {
       ),
     );
     return count > 0;
-  }
-
-  @override
-  void clearAll() {
-    db.delete(db.savingGoals).go();
   }
 }

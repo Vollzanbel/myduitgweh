@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_colors.dart';
 
 import '../../data/models/transaction_model.dart';
+import '../../features/backup/presentation/data_recovery_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/onboarding/presentation/onboarding_guide_screen.dart';
 import '../../features/onboarding/presentation/pin_choice_screen.dart';
@@ -62,7 +63,16 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/kunci-pin',
       parentNavigatorKey: _rootNavigatorKey,
-      builder: (context, state) => const PinLockScreen(),
+      builder: (context, state) => PinLockScreen(
+        next: state.uri.queryParameters['lanjut'] ?? '/beranda',
+      ),
+    ),
+
+    // Tampil jika database tidak bisa dibuka
+    GoRoute(
+      path: '/pemulihan',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) => const DataRecoveryScreen(),
     ),
 
     // Main App Shell

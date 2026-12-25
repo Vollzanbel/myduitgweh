@@ -13,6 +13,7 @@ import '../../../core/widgets/atur_saldo_sheet.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/models/category_model.dart';
 import '../../../data/repositories/providers.dart';
+import '../../backup/presentation/backup_reminder_card.dart';
 import '../providers/home_overview_provider.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -61,6 +62,8 @@ class HomeScreen extends ConsumerWidget {
                     _buildLedgerFilterChips(context, ref, activeDuit),
 
                     const SizedBox(height: 16),
+
+                    const BackupReminderCard(),
 
                     // 2. Kartu Besar Neo-Brutalisme Aksen Duit Aktif
                     _buildTotalBalanceCard(

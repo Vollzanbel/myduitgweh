@@ -40,11 +40,14 @@ class _RecoveryQuestionsScreenState
   }
 
   Future<void> _loadExistingQuestions() async {
-    final security = ref.read(securityServiceProvider);
-    final questions = await security.getRecoveryQuestions();
-    if (questions != null && questions.length >= 2) {
+    try {
+      final questions =
+          await ref.read(securityServiceProvider).getRecoveryQuestions();
+      if (questions == null || !mounted) return;
       _q1Ctrl.text = questions[0];
       _q2Ctrl.text = questions[1];
+    } catch (_) {
+      // Pertanyaan lama hanya mengisi kolomnya, pengguna tetap bisa mengetik baru
     }
   }
 
@@ -89,8 +92,18 @@ class _RecoveryQuestionsScreenState
       _errorMessage = null;
     });
 
-    final security = ref.read(securityServiceProvider);
-    await security.saveRecoveryQuestions(q1: q1, a1: a1, q2: q2, a2: a2);
+    try {
+      await ref
+          .read(securityServiceProvider)
+          .saveRecoveryQuestions(q1: q1, a1: a1, q2: q2, a2: a2);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Pertanyaan gagal disimpan. Coba lagi. ($e)';
+      });
+      return;
+    }
 
     if (!mounted) return;
 

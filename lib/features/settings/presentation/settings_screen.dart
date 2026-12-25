@@ -1,6 +1,3 @@
-import '../../../core/services/backup_service.dart';
-import '../../../core/services/total_reset_service.dart';
-import '../../security/presentation/recovery_questions_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,9 +6,12 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/about_text.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/app_state_provider.dart';
-import '../../../core/widgets/numeric_keypad.dart';
+import '../../../core/services/total_reset_service.dart';
+import '../../../core/widgets/verify_pin_sheet.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../backup/presentation/backup_settings_card.dart';
 import '../../security/presentation/create_pin_screen.dart';
+import '../../security/presentation/recovery_questions_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -103,141 +103,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  // Dialog Minta PIN Saat Ini (untuk konfirmasi matikan PIN atau ubah PIN)
-  Future<bool> _promptCurrentPin({required String title}) async {
-    String pinInput = '';
-    String? errorText;
-
-    final result = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        final isDark = Theme.of(ctx).brightness == Brightness.dark;
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return Container(
-              padding: const EdgeInsets.only(top: 24, bottom: 20),
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.darkCard : Colors.white,
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(24)),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(left: 20),
-                        child: Text(
-                          title,
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () => Navigator.pop(ctx, false),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Ketik 4 digit PIN Anda saat ini',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13,
-                      color: AppColors.lightTextSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // 4 Bulatan Indikator PIN
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(4, (index) {
-                      final isFilled = index < pinInput.length;
-                      return Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 8),
-                        width: 16,
-                        height: 16,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: isFilled
-                              ? AppColors.primary
-                              : Colors.transparent,
-                          border: Border.all(
-                            color: isFilled
-                                ? AppColors.primary
-                                : (isDark
-                                    ? AppColors.darkBorder
-                                    : AppColors.lightBorder),
-                            width: 2,
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
-
-                  if (errorText != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      errorText!,
-                      style: const TextStyle(
-                        color: AppColors.expense,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-
-                  const SizedBox(height: 24),
-
-                  NumericKeypad(
-                    onDigitPressed: (digit) async {
-                      if (pinInput.length < 4) {
-                        setModalState(() {
-                          pinInput += digit;
-                          errorText = null;
-                        });
-
-                        if (pinInput.length == 4) {
-                          final security = ref.read(securityServiceProvider);
-                          final isValid = await security.verifyPin(pinInput);
-                          if (isValid) {
-                            if (ctx.mounted) Navigator.pop(ctx, true);
-                          } else {
-                            setModalState(() {
-                              errorText = 'PIN salah. Silakan coba lagi.';
-                              pinInput = '';
-                            });
-                          }
-                        }
-                      }
-                    },
-                    onBackspacePressed: () {
-                      if (pinInput.isNotEmpty) {
-                        setModalState(() {
-                          pinInput = pinInput.substring(0, pinInput.length - 1);
-                          errorText = null;
-                        });
-                      }
-                    },
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-
-    return result ?? false;
-  }
-
   // Dialog Reset Semua Data (2 Langkah dengan ketik "HAPUS")
   Future<void> _handleResetAllData() async {
     final step1 = await showDialog<bool>(
@@ -257,9 +122,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         content: Text(
           'SEMUA DATA AKAN HILANG PERMANEN DAN TIDAK BISA DIKEMBALIKAN:\n\n'
           '• Seluruh transaksi dan riwayat mutasi\n'
-          '• Akun saldo, tabungan, dan target impian\n'
+          '• Saldo, tabungan, dan target impian\n'
+          '• Salinan Otomatis di dalam aplikasi\n'
           '• PIN keamanan dan pertanyaan pemulihan\n\n'
-          'Aplikasi akan dikembalikan bersih seperti baru pertama kali diinstal.',
+          'Berkas cadangan yang sudah Anda simpan di luar aplikasi tidak ikut '
+          'terhapus.',
           style: GoogleFonts.plusJakartaSans(fontSize: 13, height: 1.5),
         ),
         actions: [
@@ -340,210 +207,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await TotalResetService.performTotalReset(ref);
       if (mounted) {
         context.go('/panduan');
-      }
-    }
-  }
-
-  // Alur Cadangkan Data (Backup)
-  Future<void> _handleBackup() async {
-    final proceed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(
-          'Cadangkan Data',
-          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
-        ),
-        content: Text(
-          'Data akan disimpan sebagai berkas .json di lokasi yang kamu pilih.',
-          style: GoogleFonts.plusJakartaSans(fontSize: 14),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Lanjut'),
-          ),
-        ],
-      ),
-    );
-
-    if (proceed != true || !mounted) return;
-
-    try {
-      final backup = BackupService.fromRef(ref);
-      await backup.exportBackupFile();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal mencadangkan data: $e')),
-        );
-      }
-    }
-  }
-
-  // Alur Pulihkan Data (Impor)
-  Future<void> _handleRestore() async {
-    final proceed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(
-          'Pulihkan Data',
-          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
-        ),
-        content: Text(
-          'Pilih berkas cadangan .json. Data saat ini akan ditimpa.',
-          style: GoogleFonts.plusJakartaSans(fontSize: 14),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Pilih Berkas'),
-          ),
-        ],
-      ),
-    );
-
-    if (proceed != true || !mounted) return;
-
-    final backup = BackupService.fromRef(ref);
-    final jsonContent = await backup.pickBackupFile();
-    if (jsonContent == null) return;
-
-    // Pemeriksaan awal struktur & versi berkas cadangan
-    final prelimError = backup.validateBackupPrelim(jsonContent);
-    if (prelimError != null) {
-      if (mounted) {
-        showDialog(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            title: const Text('Berkas Tidak Sesuai'),
-            content: Text(
-              prelimError,
-              style: GoogleFonts.plusJakartaSans(fontSize: 14),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Mengerti'),
-              ),
-            ],
-          ),
-        );
-      }
-      return;
-    }
-
-    if (!mounted) return;
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(
-          'Konfirmasi Timpa Data',
-          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
-        ),
-        content: Text(
-          'Seluruh transaksi dan data saat ini akan digantikan dengan isi berkas cadangan. Lanjutkan pemulihan?',
-          style: GoogleFonts.plusJakartaSans(fontSize: 14),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.expense,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Pulihkan Data'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm == true && mounted) {
-      final result = await backup.restoreBackup(jsonContent);
-      if (!mounted) return;
-
-      if (result.success) {
-        await showDialog<void>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            title: Row(
-              children: [
-                const Icon(Icons.check_circle_rounded, color: AppColors.income),
-                const SizedBox(width: 8),
-                Text(
-                  'Pemulihan Berhasil',
-                  style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
-                ),
-              ],
-            ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Data berhasil dipulihkan dari berkas cadangan:',
-                  style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 10),
-                Text('• ${result.restoredTransactions} Transaksi'),
-                Text('• ${result.restoredWallets} Akun Dompet'),
-                Text('• ${result.restoredGoals} Target Impian'),
-                Text('• ${result.restoredCategories} Kategori'),
-                if (result.skippedCount > 0) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    'Perhatian: ${result.skippedCount} item dilewati karena tidak memenuhi validasi:',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.expense,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  ...result.skippedReasons.take(3).map(
-                    (reason) => Text(
-                      '• $reason',
-                      style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.expense),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            actions: [
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Selesai'),
-              ),
-            ],
-          ),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(result.message),
-            backgroundColor: AppColors.expense,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
       }
     }
   }
@@ -699,7 +362,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   onChanged: (val) async {
                     if (!val) {
                       // Matikan PIN: Minta PIN saat ini dulu
-                      final confirmed = await _promptCurrentPin(
+                      final confirmed = await showVerifyPinSheet(
+                        context,
                         title: 'Matikan PIN Keamanan',
                       );
                       if (confirmed) {
@@ -758,7 +422,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () async {
-                      final confirmed = await _promptCurrentPin(
+                      final confirmed = await showVerifyPinSheet(
+                        context,
                         title: 'Verifikasi PIN Lama',
                       );
                       if (confirmed && context.mounted) {
@@ -796,7 +461,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () async {
-                      final confirmed = await _promptCurrentPin(
+                      final confirmed = await showVerifyPinSheet(
+                        context,
                         title: 'Verifikasi PIN',
                       );
                       if (confirmed && context.mounted) {
@@ -810,44 +476,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       }
                     },
                   ),
-                const Divider(height: 1),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFD97706).withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.help_outline_rounded,
-                      color: Color(0xFFD97706),
-                      size: 20,
-                    ),
-                  ),
-                  title: Text(
-                    'Ubah Pertanyaan Pemulihan',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () async {
-                    final confirmed = await _promptCurrentPin(
-                      title: 'Verifikasi PIN',
-                    );
-                    if (confirmed && context.mounted) {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              const RecoveryQuestionsScreen(isEditing: true),
-                        ),
-                      );
-                    }
-                  },
-                ),
               ],
             ],
           ),
@@ -944,78 +572,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           // Section: Cadangkan & Pulihkan
           _buildSectionHeader('Cadangkan & Pulihkan'),
           const SizedBox(height: 8),
-          AppCard(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Column(
-              children: [
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0284C7).withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.cloud_upload_rounded,
-                      color: Color(0xFF0284C7),
-                      size: 20,
-                    ),
-                  ),
-                  title: Text(
-                    'Cadangkan Data (Backup)',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  subtitle: Text(
-                    'Simpan salinan data ke berkas lokal',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12,
-                      color: isDark
-                          ? AppColors.darkTextSecondary
-                          : AppColors.lightTextSecondary,
-                    ),
-                  ),
-                  onTap: _handleBackup,
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0D9488).withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.cloud_download_rounded,
-                      color: Color(0xFF0D9488),
-                      size: 20,
-                    ),
-                  ),
-                  title: Text(
-                    'Pulihkan Data (Impor)',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  subtitle: Text(
-                    'Pulihkan data dari berkas cadangan',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12,
-                      color: isDark
-                          ? AppColors.darkTextSecondary
-                          : AppColors.lightTextSecondary,
-                    ),
-                  ),
-                  onTap: _handleRestore,
-                ),
-              ],
-            ),
-          ),
+          const BackupSettingsCard(),
 
           const SizedBox(height: 24),
 

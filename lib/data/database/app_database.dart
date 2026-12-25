@@ -1,15 +1,16 @@
 import 'dart:io';
+import 'dart:math' show max;
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
-import '../../core/constants/category_constants.dart';
-import '../models/category_model.dart';
-import 'category_repair.dart';
-import 'tables.dart';
+import '../models/finance_data.dart';
+import 'data_repair.dart';
 import 'initial_data.dart';
+import 'row_mapping.dart';
+import 'tables.dart';
 
 part 'app_database.g.dart';
 
@@ -17,293 +18,254 @@ part 'app_database.g.dart';
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
 
-  @override
-  int get schemaVersion => 8;
+  /// Membuka berkas database di isolate terpisah agar layar tidak tersendat.
+  ///
+  /// Jika berkasnya dari versi lama, salinan utuhnya disimpan dulu ke folder
+  /// [copiesPath] sebelum struktur datanya diperbarui.
+  AppDatabase.fromFile(File file, {required String copiesPath})
+      : super(_openFile(file, copiesPath));
 
+  static const int latestSchemaVersion = 8;
+
+  /// Nama berkas database di folder dokumen aplikasi.
+  static const String fileName = 'myduitgweh.sqlite';
+
+  /// Folder salinan otomatis di folder dokumen aplikasi.
+  static const String copiesFolder = 'salinan_otomatis';
+
+  @override
+  int get schemaVersion => latestSchemaVersion;
+
+  // Pembuatan dan pembaruan berjalan dalam satu transaksi bersama nomor
+  // versinya: jika aplikasi tertutup di tengah jalan, data lama tidak berubah.
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onCreate: (Migrator m) async {
+        onCreate: (m) => _inOneTransaction(latestSchemaVersion, () async {
+          await m.createAll();
+          await _seedInitialData();
+        }),
+        onUpgrade: (m, from, to) =>
+            _inOneTransaction(to, () => _upgrade(m, from)),
+      );
+
+  Future<void> _inOneTransaction(int version, Future<void> Function() action) {
+    return transaction(() async {
+      await action();
+      await customStatement('PRAGMA user_version = $version');
+    });
+  }
+
+  Future<void> _upgrade(Migrator m, int from) async {
+    if (from < 2) {
+      // Migrasi Tahap 10: reset dan re-create database untuk 4 jenis catatan
+      for (final table in allTables) {
+        await m.deleteTable(table.actualTableName);
+      }
       await m.createAll();
       await _seedInitialData();
-    },
-    onUpgrade: (Migrator m, int from, int to) async {
-      if (from < 2) {
-        // Migrasi Tahap 10: reset dan re-create database untuk 4 jenis catatan
-        for (final table in allTables) {
-          await m.deleteTable(table.actualTableName);
-        }
-        await m.createAll();
-        await _seedInitialData();
-      }
-      if (from < 3) {
-        // Tahap 13: Kosongkan data contoh pencapaian lama jika ada
-        await delete(savingGoals).go();
-      }
-      if (from < 4) {
-        // Tahap 14: Ganti nama merek menjadi nama generik di database
-        await customStatement(
-          "UPDATE wallets SET name = 'Bank' WHERE name LIKE '%BCA%' OR name LIKE '%Mandiri%' OR name LIKE '%BRI%' OR name LIKE '%BNI%'",
-        );
-        await customStatement(
-          "UPDATE wallets SET name = 'E-Wallet' WHERE name LIKE '%GoPay%' OR name LIKE '%OVO%' OR name LIKE '%Dana%'",
-        );
-      }
-      if (from < 5) {
-        // Tahap 15: Tambah kolom currentAmount dan note di savingGoals, transferPartnerId di transactions
-        await m.addColumn(savingGoals, savingGoals.currentAmount);
-        await m.addColumn(savingGoals, savingGoals.note);
-        await m.addColumn(transactions, transactions.transferPartnerId);
-
-        // Migrasi nama dompet bawaan "Uang Harian" -> "Uang Utama" jika belum diubah
-        await customStatement(
-          "UPDATE wallets SET name = 'Uang Utama' WHERE name = 'Uang Harian'",
-        );
-      }
-      if (from < 6) {
-        // Tahap 16: Hilangkan konsep akun. Gabungkan banyak dompet per ledger ke tepat satu dompet internal.
-        final ledgers = ['daily', 'balance', 'saving'];
-        for (final ledger in ledgers) {
-          final ledgerWallets = await (select(wallets)..where((w) => w.ledger.equals(ledger))).get();
-          if (ledgerWallets.isEmpty) {
-            String name = ledger == 'daily' ? 'Uang Utama' : (ledger == 'balance' ? 'Duit Saldo' : 'Duit Tabungan');
-            await into(wallets).insert(
-              WalletsCompanion.insert(
-                name: name,
-                type: ledger,
-                ledger: Value(ledger),
-                initialBalance: const Value(0),
-                createdAt: Value(DateTime.now()),
-              ),
-            );
-          } else if (ledgerWallets.length > 1) {
-            final primaryWallet = ledgerWallets.first;
-            final otherWallets = ledgerWallets.sublist(1);
-            final otherIds = otherWallets.map((w) => w.id).toList();
-
-            // 1. Jumlahkan saldo awal semua akun lama ke dompet internal
-            int totalInitial = primaryWallet.initialBalance;
-            for (final other in otherWallets) {
-              totalInitial += other.initialBalance;
-            }
-
-            String primaryName = primaryWallet.name;
-            if (ledger == 'balance' && (primaryName == 'Tunai' || primaryName == 'Bank' || primaryName == 'E-Wallet')) {
-              primaryName = 'Duit Saldo';
-            } else if (ledger == 'saving' && primaryName == 'Tabungan Utama') {
-              primaryName = 'Duit Tabungan';
-            }
-
-            await (update(wallets)..where((w) => w.id.equals(primaryWallet.id))).write(
-              WalletsCompanion(
-                name: Value(primaryName),
-                initialBalance: Value(totalInitial),
-              ),
-            );
-
-            // 2. Arahkan semua transaksi dari akun-akun lain ke dompet internal
-            for (final otherId in otherIds) {
-              await (update(transactions)..where((t) => t.walletId.equals(otherId))).write(
-                TransactionsCompanion(walletId: Value(primaryWallet.id)),
-              );
-              // 3. Hapus akun berlebih
-              await (delete(wallets)..where((w) => w.id.equals(otherId))).go();
-            }
-          }
-        }
-
-        // Pastikan kategori standar Saldo & Tabungan ada
-        final existingCats = await select(categories).get();
-        final existingNames = existingCats.map((c) => '${c.ledger}_${c.type}_${c.name.toLowerCase()}').toSet();
-        for (final c in InitialData.defaultCategories) {
-          final key = '${c.ledger}_${c.type}_${c.name.toLowerCase()}';
-          if (!existingNames.contains(key)) {
-            await into(categories).insert(
-              CategoriesCompanion.insert(
-                name: c.name,
-                icon: c.icon,
-                colorHex: c.colorHex,
-                type: c.type,
-                ledger: Value(c.ledger),
-              ),
-            );
-          }
-        }
-      }
-      if (from < 7) {
-        // Tahap 18: Pulihkan pemisahan kategori per Duit, kembalikan warna & ikon ke tabel terpusat,
-        // alihkan transaksi dari kategori duplikat secara aman, dan berikan fallback warna cerah untuk kustom.
-        // 1. Identifikasi dan perbaiki kategori standar yang salah ledger atau duplikat
-        for (final def in CategoryConstants.allDefaultCategories) {
-          await _normalizeDefaultCategory(def);
-        }
-        // 2. Beri warna fallback cerah untuk kategori kustom yang belum berwarna / abu-abu mati
-        final remainingCats = await select(categories).get();
-        for (final cat in remainingCats) {
-          final isLainnya = cat.name.toLowerCase() == 'lainnya';
-          if (!isLainnya && (cat.colorHex.isEmpty || cat.colorHex == '#6B7280' || cat.colorHex == '#B2BEC3')) {
-            final fallbackColor = CategoryConstants.getFallbackColorHex(cat.name, id: cat.id);
-            await (update(categories)..where((c) => c.id.equals(cat.id))).write(
-              CategoriesCompanion(colorHex: Value(fallbackColor)),
-            );
-          }
-        }
-      }
-      if (from < 8) {
-        // v1.1.1: Pulihkan kategori "Lainnya" & "Gaji" yang terhapus oleh migrasi v7 versi lama
-        await _restoreLostDefaultCategories();
-      }
-    },
-  );
-
-  static CategoryItem _toCategoryItem(Category c) => CategoryItem(
-        id: c.id,
-        name: c.name,
-        icon: c.icon,
-        colorHex: c.colorHex,
-        type: c.type,
-        ledger: c.ledger,
-      );
-
-  /// Memastikan satu kategori bawaan ada di Duit yang benar tanpa menyentuh
-  /// kategori buatan pengguna maupun kategori bernama sama milik Duit lain.
-  Future<void> _normalizeDefaultCategory(CategoryDefinition def) async {
-    // Dibaca ulang setiap kali agar tidak memakai baris yang sudah dihapus
-    final sameName = (await select(categories).get())
-        .where((c) =>
-            c.name.toLowerCase() == def.name.toLowerCase() &&
-            c.type == def.type)
-        .toList();
-    bool isBuiltIn(Category c) =>
-        c.icon != CategoryRepair.customCategoryIcon;
-
-    final inLedger = sameName.where((c) => c.ledger == def.ledger).toList();
-    // Nama yang hanya dimiliki satu Duit: baris bawaan di Duit lain pasti salah label
-    final mislabeled = CategoryRepair.isSharedAcrossLedgers(def)
-        ? <Category>[]
-        : sameName
-            .where((c) => c.ledger != def.ledger && isBuiltIn(c))
-            .toList();
-    final builtIns = [...inLedger.where(isBuiltIn), ...mislabeled];
-
-    if (builtIns.isEmpty) {
-      if (inLedger.isEmpty) {
-        await into(categories).insert(
-          CategoriesCompanion.insert(
-            name: def.name,
-            icon: def.icon,
-            colorHex: def.colorHex,
-            type: def.type,
-            ledger: Value(def.ledger),
-          ),
-        );
-      }
-      return;
     }
+    if (from < 3) {
+      // Tahap 13: Kosongkan data contoh pencapaian lama jika ada
+      await delete(savingGoals).go();
+    }
+    if (from < 4) {
+      // Tahap 14: Ganti nama merek menjadi nama generik di database
+      await customStatement(
+        "UPDATE wallets SET name = 'Bank' WHERE name LIKE '%BCA%' OR name LIKE '%Mandiri%' OR name LIKE '%BRI%' OR name LIKE '%BNI%'",
+      );
+      await customStatement(
+        "UPDATE wallets SET name = 'E-Wallet' WHERE name LIKE '%GoPay%' OR name LIKE '%OVO%' OR name LIKE '%Dana%'",
+      );
+    }
+    if (from < 5) {
+      // Tahap 15: Tambah kolom currentAmount dan note di savingGoals, transferPartnerId di transactions
+      await _addColumnIfMissing(m, savingGoals, savingGoals.currentAmount);
+      await _addColumnIfMissing(m, savingGoals, savingGoals.note);
+      await _addColumnIfMissing(m, transactions, transactions.transferPartnerId);
 
-    final primary = builtIns.first;
-    await (update(categories)..where((c) => c.id.equals(primary.id))).write(
-      CategoriesCompanion(
-        ledger: Value(def.ledger),
-        icon: Value(def.icon),
-        colorHex: Value(def.colorHex),
-      ),
+      // Migrasi nama dompet bawaan "Uang Harian" -> "Uang Utama" jika belum diubah
+      await customStatement(
+        "UPDATE wallets SET name = 'Uang Utama' WHERE name = 'Uang Harian'",
+      );
+    }
+    if (from < 8) {
+      // v1.2.0: satu dompet internal per Duit, kategori bawaan lengkap, dan
+      // transaksi menunjuk ke dompet & kategori yang benar
+      await _repairExistingData();
+    }
+  }
+
+  Future<void> _addColumnIfMissing(
+    Migrator m,
+    TableInfo<Table, dynamic> table,
+    GeneratedColumn column,
+  ) async {
+    final columns =
+        await customSelect('PRAGMA table_info(${table.actualTableName})').get();
+    if (columns.every((c) => c.read<String>('name') != column.name)) {
+      await m.addColumn(table, column);
+    }
+  }
+
+  /// Menulis hasil [DataRepair], hanya pada baris yang memang berubah.
+  Future<void> _repairExistingData() async {
+    final before = await readAll();
+    final after = DataRepair.repair(before);
+
+    await batch((b) {
+      final oldWallets = {for (final w in before.wallets) w.id: w};
+      for (final w in after.wallets) {
+        if (oldWallets.remove(w.id) != w) {
+          b.insert(wallets, w.toCompanion(), mode: InsertMode.insertOrReplace);
+        }
+      }
+      b.deleteWhere(wallets, (t) => t.id.isIn(oldWallets.keys.nonNulls));
+
+      final oldCategories = {for (final c in before.categories) c.id: c};
+      for (final c in after.categories) {
+        if (oldCategories.remove(c.id) != c) {
+          b.insert(categories, c.toCompanion(),
+              mode: InsertMode.insertOrReplace);
+        }
+      }
+      b.deleteWhere(categories, (t) => t.id.isIn(oldCategories.keys.nonNulls));
+
+      for (final (i, g) in after.goals.indexed) {
+        if (g != before.goals[i]) {
+          b.update(savingGoals, SavingGoalsCompanion(walletId: Value(g.walletId)),
+              where: (t) => t.id.equals(g.id!));
+        }
+      }
+      for (final (i, tx) in after.transactions.indexed) {
+        if (tx != before.transactions[i]) {
+          b.update(
+            transactions,
+            TransactionsCompanion(
+              walletId: Value(tx.walletId),
+              categoryId: Value(tx.categoryId),
+            ),
+            where: (t) => t.id.equals(tx.id!),
+          );
+        }
+      }
+    });
+  }
+
+  /// Membaca seluruh data sekaligus, urut sesuai waktu dicatat.
+  Future<FinanceData> readAll() {
+    return transaction(() async {
+      final wallet = await select(wallets).get();
+      final category = await select(categories).get();
+      final goal = await select(savingGoals).get();
+      final tx = await select(transactions).get();
+      return FinanceData(
+        wallets: [for (final row in wallet) row.toItem()],
+        categories: [for (final row in category) row.toItem()],
+        goals: [for (final row in goal) row.toItem()],
+        transactions: [for (final row in tx) row.toItem()],
+      );
+    });
+  }
+
+  /// Mengganti seluruh isi database dengan [data].
+  ///
+  /// Semuanya terjadi dalam satu transaksi dan hasilnya diperiksa sebelum
+  /// disimpan. Jika ada langkah yang gagal, data lama tetap utuh.
+  Future<void> replaceAll(FinanceData data) {
+    return transaction(() async {
+      await _deleteAllRows();
+      await batch((b) {
+        b.insertAll(wallets, data.wallets.map((w) => w.toCompanion()));
+        b.insertAll(categories, data.categories.map((c) => c.toCompanion()));
+        b.insertAll(savingGoals, data.goals.map((g) => g.toCompanion()));
+        b.insertAll(
+            transactions, data.transactions.map((t) => t.toCompanion()));
+      });
+
+      if ((await readAll()).checksum != data.checksum) {
+        throw StateError('jumlah data tersimpan tidak sama dengan cadangan');
+      }
+
+      // Transaksi bisa merujuk target atau pasangan yang sudah dihapus. Id itu
+      // tidak boleh dipakai lagi oleh data baru.
+      await _reserveIds(savingGoals, data.transactions.map((t) => t.goalId));
+      await _reserveIds(
+        transactions,
+        data.transactions.map((t) => t.transferPartnerId),
+      );
+    });
+  }
+
+  Future<void> _reserveIds(TableInfo table, Iterable<int?> ids) async {
+    final highest = ids.nonNulls.fold(0, max);
+    if (highest == 0) return;
+    final name = table.actualTableName;
+    await customStatement(
+      'INSERT INTO sqlite_sequence (name, seq) SELECT ?1, 0 '
+      'WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = ?1)',
+      [name],
     );
-
-    for (final duplicate in builtIns.skip(1)) {
-      await (update(transactions)
-            ..where((t) => t.categoryId.equals(duplicate.id)))
-          .write(TransactionsCompanion(categoryId: Value(primary.id)));
-      await (delete(categories)..where((c) => c.id.equals(duplicate.id))).go();
-    }
+    await customStatement(
+      'UPDATE sqlite_sequence SET seq = MAX(seq, ?1) WHERE name = ?2',
+      [highest, name],
+    );
   }
 
-  /// Menambahkan kembali kategori bawaan yang hilang dan mengarahkan transaksi
-  /// yang kategorinya sudah tidak ada ke pengganti yang sesuai.
-  Future<void> _restoreLostDefaultCategories() async {
-    final existing =
-        (await select(categories).get()).map(_toCategoryItem).toList();
-    final existingIds = existing.map((c) => c.id).toSet();
-    // Dicatat sebelum id bawaan dipakai kembali
-    final orphans = (await select(transactions).get())
-        .where((t) => !existingIds.contains(t.categoryId))
-        .toList();
-
-    for (final def in CategoryRepair.missingDefaults(existing)) {
-      final newId = await into(categories).insert(
-        CategoriesCompanion.insert(
-          id: existingIds.contains(def.id)
-              ? const Value.absent()
-              : Value(def.id),
-          name: def.name,
-          icon: def.icon,
-          colorHex: def.colorHex,
-          type: def.type,
-          ledger: Value(def.ledger),
-        ),
-      );
-      existingIds.add(newId);
-    }
-
-    final repaired =
-        (await select(categories).get()).map(_toCategoryItem).toList();
-    for (final tx in orphans) {
-      final replacement = CategoryRepair.resolveLostCategory(
-        repaired,
-        lostCategoryId: tx.categoryId,
-        type: tx.type,
-        ledger: tx.ledger,
-      );
-      if (replacement?.id != null) {
-        await (update(transactions)..where((t) => t.id.equals(tx.id))).write(
-          TransactionsCompanion(categoryId: Value(replacement!.id!)),
-        );
-      }
-    }
+  /// Mengembalikan database ke isi awal seperti baru dipasang.
+  Future<void> resetAll() {
+    return transaction(() async {
+      await _deleteAllRows();
+      await _seedInitialData();
+    });
   }
 
-  Future<void> resetAll() async {
+  Future<void> _deleteAllRows() async {
     await delete(transactions).go();
     await delete(savingGoals).go();
     await delete(categories).go();
     await delete(wallets).go();
-    await _seedInitialData();
   }
 
   Future<void> _seedInitialData() async {
-    // 1. Masukkan dompet default
-    for (final wallet in InitialData.defaultWallets) {
-      await into(wallets).insert(
-        WalletsCompanion.insert(
-          id: Value(wallet.id!),
-          name: wallet.name,
-          type: wallet.type,
-          ledger: Value(wallet.ledger),
-          initialBalance: Value(wallet.initialBalance),
-          createdAt: Value(wallet.createdAt),
-        ),
-      );
-    }
-
-    // 2. Masukkan kategori default
-    for (final cat in InitialData.defaultCategories) {
-      await into(categories).insert(
-        CategoriesCompanion.insert(
-          id: Value(cat.id!),
-          name: cat.name,
-          icon: cat.icon,
-          colorHex: cat.colorHex,
-          type: cat.type,
-          ledger: Value(cat.ledger),
-        ),
-      );
-    }
+    await batch((b) {
+      b.insertAll(
+          wallets, InitialData.defaultWallets.map((w) => w.toCompanion()));
+      b.insertAll(categories,
+          InitialData.defaultCategories.map((c) => c.toCompanion()));
+    });
   }
 }
 
 LazyDatabase _openConnection() {
   return LazyDatabase(() async {
-    final dbFolder = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dbFolder.path, 'myduitgweh.sqlite'));
-    return NativeDatabase.createInBackground(file);
+    final folder = (await getApplicationDocumentsDirectory()).path;
+    return _openFile(
+      File(p.join(folder, AppDatabase.fileName)),
+      p.join(folder, AppDatabase.copiesFolder),
+    );
   });
+}
+
+QueryExecutor _openFile(File file, String copiesPath) {
+  return NativeDatabase.createInBackground(
+    file,
+    setup: (database) {
+      final version = database.userVersion;
+      if (version == 0 || version >= AppDatabase.latestSchemaVersion) return;
+
+      try {
+        final target =
+            File(p.join(copiesPath, 'sebelum_pembaruan_v$version.sqlite'));
+        if (target.existsSync()) return;
+        final temp = File('${target.path}.tmp');
+        temp.parent.createSync(recursive: true);
+        if (temp.existsSync()) temp.deleteSync();
+        database.execute('VACUUM INTO ?', [temp.path]);
+        temp.renameSync(target.path);
+      } catch (_) {
+        // Pembaruan tetap aman tanpa salinan ini karena berjalan dalam satu
+        // transaksi, jadi kegagalan menyalin tidak boleh mengunci pengguna.
+      }
+    },
+  );
 }

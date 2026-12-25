@@ -1,0 +1,79 @@
+{
+    "skema5":  {
+                   "daily":  200000,
+                   "balance":  2161000,
+                   "saving":  640000,
+                   "goal":  1275000,
+                   "transaksi":  45,
+                   "kategori":  30,
+                   "dompet":  8,
+                   "target":  2,
+                   "skema":  5
+               },
+    "skema6":  {
+                   "daily":  -490500,
+                   "balance":  886500,
+                   "saving":  640000,
+                   "goal":  1275000,
+                   "transaksi":  53,
+                   "kategori":  38,
+                   "dompet":  3,
+                   "target":  2,
+                   "skema":  6
+               },
+    "v1.0.1":  {
+                   "daily":  -490500,
+                   "balance":  886500,
+                   "saving":  640000,
+                   "goal":  1275000,
+                   "transaksi":  53,
+                   "kategori":  38,
+                   "dompet":  3,
+                   "target":  2,
+                   "skema":  6
+               },
+    "v1.0.2":  {
+                   "daily":  -490500,
+                   "balance":  886500,
+                   "saving":  640000,
+                   "goal":  1275000,
+                   "transaksi":  53,
+                   "kategori":  38,
+                   "dompet":  3,
+                   "target":  2,
+                   "skema":  7
+               },
+    "v1.1.0":  {
+                   "daily":  -490500,
+                   "balance":  886500,
+                   "saving":  640000,
+                   "goal":  1275000,
+                   "transaksi":  53,
+                   "kategori":  38,
+                   "dompet":  3,
+                   "target":  2,
+                   "skema":  7
+               },
+    "v1.1.0_dari_skema5":  {
+                               "daily":  -560000,
+                               "balance":  -350000,
+                               "saving":  133000,
+                               "goal":  1275000,
+                               "transaksi":  39,
+                               "kategori":  30,
+                               "dompet":  3,
+                               "target":  2,
+                               "skema":  7
+                           },
+    "v1.1.0_dari_v1.0.2":  {
+                               "daily":  -640500,
+                               "balance":  -364500,
+                               "saving":  138000,
+                               "goal":  1275000,
+                               "transaksi":  53,
+                               "kategori":  38,
+                               "dompet":  3,
+                               "target":  2,
+                               "skema":  7
+                           }
+}

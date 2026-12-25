@@ -6,7 +6,9 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/app_state_provider.dart';
+import '../../../core/providers/backup_providers.dart';
 import '../../../core/widgets/neo_brutal.dart';
+import '../../../data/repositories/providers.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
@@ -16,36 +18,42 @@ class SplashScreen extends ConsumerStatefulWidget {
 }
 
 class _SplashScreenState extends ConsumerState<SplashScreen> {
-  Timer? _timer;
-
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 1500), () {
-      if (mounted) {
-        _navigate();
-      }
-    });
+    _start();
   }
 
-  void _navigate() {
+  Future<void> _start() async {
+    final minimumDisplay =
+        Future<void>.delayed(const Duration(milliseconds: 1500));
+    final isDataReady = await _openData();
+    await minimumDisplay;
+    if (!mounted) return;
+
     final prefs = ref.read(preferencesServiceProvider);
-    final hasSeenOnboarding = prefs.hasSeenOnboarding;
-    final isPinEnabled = prefs.isPinEnabled;
-
-    if (!hasSeenOnboarding) {
+    if (isDataReady && !prefs.hasSeenOnboarding) {
       context.go('/panduan');
-    } else if (isPinEnabled) {
-      context.go('/kunci-pin');
-    } else {
-      context.go('/beranda');
+      return;
     }
+    final next = isDataReady ? '/beranda' : '/pemulihan';
+    context.go(prefs.isPinEnabled ? '/kunci-pin?lanjut=$next' : next);
   }
 
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
+  /// Membuka database lebih dulu. Data dari versi lama diperbarui di sini,
+  /// jadi masalahnya ketahuan sebelum pengguna melihat layar kosong.
+  Future<bool> _openData() async {
+    try {
+      await ref
+          .read(walletRepositoryProvider)
+          .getAllWallets()
+          .timeout(const Duration(seconds: 60));
+      unawaited(ref.read(autoBackupProvider).run());
+      return true;
+    } catch (e) {
+      debugPrint('[Database] $e');
+      return false;
+    }
   }
 
   @override

@@ -74,3 +74,11 @@ String formatTanggalSingkat(DateTime date) {
     return '${date.day} $bulan ${date.year}';
   }
 }
+
+/// Tanggal lengkap dengan jam,
+/// contoh: DateTime(2026, 10, 26, 9, 5) -> "26 Oktober 2026, 09.05"
+String formatTanggalJam(DateTime date) {
+  String twoDigits(int value) => value.toString().padLeft(2, '0');
+  return '${formatTanggal(date)}, '
+      '${twoDigits(date.hour)}.${twoDigits(date.minute)}';
+}

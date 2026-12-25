@@ -134,3 +134,46 @@ class NumericKeypad extends StatelessWidget {
     );
   }
 }
+
+/// Empat kotak yang terisi sesuai jumlah digit PIN yang sudah diketik.
+class PinIndicator extends StatelessWidget {
+  const PinIndicator({super.key, required this.filled});
+
+  final int filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: List.generate(4, (index) {
+        final isFilled = index < filled;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          margin: const EdgeInsets.symmetric(horizontal: 8),
+          width: 22,
+          height: 22,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(5),
+            color: isFilled
+                ? AppColors.primary
+                : (isDark ? AppColors.darkCard : Colors.white),
+            border: Border.all(
+              color: AppColors.borderFor(isDark),
+              width: 1.8,
+            ),
+            boxShadow: isFilled
+                ? [
+                    BoxShadow(
+                      color: AppColors.shadowFor(isDark),
+                      offset: const Offset(2, 2),
+                      blurRadius: 0,
+                    ),
+                  ]
+                : null,
+          ),
+        );
+      }),
+    );
+  }
+}

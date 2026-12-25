@@ -7,9 +7,12 @@ import '../constants/app_colors.dart';
 import '../constants/app_labels.dart';
 import '../models/duit_type.dart';
 import '../providers/app_state_provider.dart';
+import '../providers/backup_providers.dart';
+import '../services/local_copies.dart';
 import '../utils/currency_input_formatter.dart';
 import '../utils/formatters.dart';
 import 'neo_brutal.dart';
+import 'verify_pin_sheet.dart';
 import '../../data/repositories/providers.dart';
 
 /// Menampilkan Bottom Sheet menu Atur Saldo sesuai Duit aktif
@@ -679,7 +682,10 @@ Future<void> _promptResetAndWipeHistory(
 
   // Jika PIN aktif, minta PIN terlebih dahulu
   if (isPinEnabled) {
-    final pinVerified = await _showVerifyPinDialog(context, ref);
+    final pinVerified = await showVerifyPinSheet(
+      context,
+      title: 'Verifikasi PIN',
+    );
     if (!pinVerified) return;
   }
 
@@ -708,7 +714,9 @@ Future<void> _promptResetAndWipeHistory(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Tindakan ini akan MENGHAPUS SEMUA TRANSAKSI pada ${duit.label} secara permanen. Ketik kata "RESET" di bawah ini untuk melanjutkan:',
+                  'Tindakan ini akan MENGHAPUS SEMUA TRANSAKSI pada ${duit.label}. '
+                  'Data sebelum dihapus disalin dulu ke Pengaturan > Salinan '
+                  'Otomatis.\n\nKetik kata "RESET" di bawah ini untuk melanjutkan:',
                   style: GoogleFonts.plusJakartaSans(fontSize: 13, height: 1.45),
                 ),
                 const SizedBox(height: 12),
@@ -735,7 +743,7 @@ Future<void> _promptResetAndWipeHistory(
                   foregroundColor: Colors.white,
                 ),
                 onPressed: isMatch ? () => Navigator.pop(ctx, true) : null,
-                child: const Text('Hapus Permanen'),
+                child: const Text('Hapus Riwayat'),
               ),
             ],
           );
@@ -744,79 +752,31 @@ Future<void> _promptResetAndWipeHistory(
     },
   );
 
-  if (confirmed == true && context.mounted) {
-    final ledger = duit.ledgerKey ?? 'daily';
-    await ref.read(transactionRepositoryProvider).resetLedgerAndWipeHistory(ledger: ledger);
+  if (confirmed != true || !context.mounted) return;
 
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Riwayat dan saldo ${duit.label} berhasil direset bersih.'),
-          backgroundColor: AppColors.expense,
-        ),
-      );
-    }
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    // Tanpa salinan pengaman, riwayat tidak jadi dihapus
+    await ref
+        .read(backupServiceProvider)
+        .saveSafetyCopy(LocalCopyKind.beforeWipe);
+    await ref
+        .read(transactionRepositoryProvider)
+        .resetLedgerAndWipeHistory(ledger: duit.ledgerKey ?? 'daily');
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('Riwayat dan saldo ${duit.label} berhasil direset bersih.'),
+        backgroundColor: AppColors.expense,
+      ),
+    );
+  } catch (e) {
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('Riwayat tidak jadi dihapus: $e'),
+        backgroundColor: AppColors.expense,
+      ),
+    );
   }
-}
-
-Future<bool> _showVerifyPinDialog(BuildContext context, WidgetRef ref) async {
-  final pinController = TextEditingController();
-  String? error;
-
-  final result = await showDialog<bool>(
-    context: context,
-    builder: (ctx) {
-      return StatefulBuilder(
-        builder: (ctx, setState) {
-          return AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            title: Text(
-              'Verifikasi PIN',
-              style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
-            ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('Masukkan 4 digit PIN Anda sebelum menghapus riwayat.'),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: pinController,
-                  keyboardType: TextInputType.number,
-                  obscureText: true,
-                  maxLength: 4,
-                  autofocus: true,
-                  decoration: InputDecoration(
-                    errorText: error,
-                    counterText: '',
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Batal'),
-              ),
-              ElevatedButton(
-                onPressed: () async {
-                  final pin = pinController.text.trim();
-                  final valid = await ref.read(securityServiceProvider).verifyPin(pin);
-                  if (valid) {
-                    if (ctx.mounted) Navigator.pop(ctx, true);
-                  } else {
-                    setState(() => error = 'PIN salah!');
-                  }
-                },
-                child: const Text('Verifikasi'),
-              ),
-            ],
-          );
-        },
-      );
-    },
-  );
-
-  return result == true;
 }
 
 // 4. RESET PROGRES PENCAPAIAN

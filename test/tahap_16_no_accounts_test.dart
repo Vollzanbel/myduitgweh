@@ -8,17 +8,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:myduitgweh/core/constants/backup_constants.dart';
 import 'package:myduitgweh/core/providers/app_state_provider.dart';
+import 'package:myduitgweh/core/providers/backup_providers.dart';
+import 'package:myduitgweh/core/services/backup_parser.dart';
 import 'package:myduitgweh/core/services/backup_service.dart';
 import 'package:myduitgweh/core/services/preferences_service.dart';
 import 'package:myduitgweh/core/services/total_reset_service.dart';
 import 'package:myduitgweh/data/database/app_database.dart';
 import 'package:myduitgweh/data/models/transaction_model.dart';
 import 'package:myduitgweh/data/models/wallet_model.dart';
-import 'package:myduitgweh/data/repositories/drift_category_repository.dart';
 import 'package:myduitgweh/data/repositories/drift_saving_goal_repository.dart';
 import 'package:myduitgweh/data/repositories/drift_transaction_repository.dart';
 import 'package:myduitgweh/data/repositories/drift_wallet_repository.dart';
 import 'package:myduitgweh/data/repositories/providers.dart';
+
+import 'test_helpers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -26,7 +29,6 @@ void main() {
   group('Tahap 16: Penghilangan Konsep Akun & Resiliensi Dompet Internal Tests', () {
     late AppDatabase db;
     late DriftWalletRepository walletRepo;
-    late DriftCategoryRepository categoryRepo;
     late DriftSavingGoalRepository goalRepo;
     late DriftTransactionRepository txRepo;
     late SharedPreferences sharedPrefs;
@@ -39,7 +41,6 @@ void main() {
 
       db = AppDatabase(NativeDatabase.memory());
       walletRepo = DriftWalletRepository(db);
-      categoryRepo = DriftCategoryRepository(db);
       goalRepo = DriftSavingGoalRepository(db);
       txRepo = DriftTransactionRepository(
         db,
@@ -126,7 +127,7 @@ void main() {
 
     testWidgets('(c) Dompet internal dibuat otomatis untuk pengguna lama, setelah impor, dan setelah reset total', (tester) async {
       // 1. Kosongkan semua dompet (simulasi kasus pengguna dengan data kosong / backup lama tanpa dompet)
-      walletRepo.clearAll();
+      await db.delete(db.wallets).go();
       final emptyWallets = await walletRepo.getAllWallets();
       expect(emptyWallets.isEmpty, isTrue);
 
@@ -140,10 +141,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
-          walletRepositoryProvider.overrideWithValue(walletRepo),
-          categoryRepositoryProvider.overrideWithValue(categoryRepo),
-          savingGoalRepositoryProvider.overrideWithValue(goalRepo),
-          transactionRepositoryProvider.overrideWithValue(txRepo),
+          localCopiesProvider.overrideWithValue(temporaryCopies()),
           preferencesServiceProvider.overrideWithValue(prefsService),
         ],
       );
@@ -169,8 +167,9 @@ void main() {
         ),
       );
 
+      await prefsService.setUserName('Budi');
       await tester.tap(find.text('Reset Button'));
-      await tester.pumpAndSettle();
+      await pumpUntil(tester, () => prefsService.userName.isEmpty);
 
       final afterResetWallets = await walletRepo.getAllWallets();
       expect(afterResetWallets.length, equals(3));
@@ -250,11 +249,9 @@ void main() {
 
     test('(e) Impor cadangan versi lama (dengan banyak akun) berhasil termigrasi ke format terbaru', () async {
       final backupService = BackupService(
-        walletRepo: walletRepo,
-        categoryRepo: categoryRepo,
-        goalRepo: goalRepo,
-        txRepo: txRepo,
+        db: db,
         prefs: prefsService,
+        copies: temporaryCopies(),
       );
 
       // Cadangan lama v1 dengan banyak akun di Saldo
@@ -322,8 +319,7 @@ void main() {
         ],
       };
 
-      final result = await backupService.restoreBackup(jsonEncode(legacyV1Json));
-      expect(result.success, isTrue);
+      await backupService.restore(BackupParser.parse(jsonEncode(legacyV1Json)));
 
       // Verifikasi dompet internal tercipta rapi
       final allWallets = await walletRepo.getAllWallets();

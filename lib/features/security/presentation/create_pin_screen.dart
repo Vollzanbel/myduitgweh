@@ -77,8 +77,16 @@ class _CreatePinScreenState extends ConsumerState<CreatePinScreen> {
 
   Future<void> _verifyAndSave() async {
     if (_confirmPin == _firstPin) {
-      final security = ref.read(securityServiceProvider);
-      await security.savePin(_firstPin);
+      try {
+        await ref.read(securityServiceProvider).savePin(_firstPin);
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _errorMessage = 'PIN gagal disimpan. Coba lagi. ($e)';
+          _confirmPin = '';
+        });
+        return;
+      }
 
       final prefs = ref.read(preferencesServiceProvider);
       await prefs.setHasSeenOnboarding(true);
@@ -184,38 +192,7 @@ class _CreatePinScreenState extends ConsumerState<CreatePinScreen> {
                       ),
                       const SizedBox(height: 24),
 
-                      // 4 Indikator Kotak PIN Neo-Brutalisme
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: List.generate(4, (index) {
-                          final isFilled = index < currentCode.length;
-                          return AnimatedContainer(
-                            duration: const Duration(milliseconds: 150),
-                            margin: const EdgeInsets.symmetric(horizontal: 8),
-                            width: 22,
-                            height: 22,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(5),
-                              color: isFilled
-                                  ? AppColors.primary
-                                  : (isDark ? AppColors.darkCard : Colors.white),
-                              border: Border.all(
-                                color: AppColors.borderFor(isDark),
-                                width: 1.8,
-                              ),
-                              boxShadow: isFilled
-                                  ? [
-                                      BoxShadow(
-                                        color: AppColors.shadowFor(isDark),
-                                        offset: const Offset(2, 2),
-                                        blurRadius: 0,
-                                      ),
-                                    ]
-                                  : null,
-                            ),
-                          );
-                        }),
-                      ),
+                      PinIndicator(filled: currentCode.length),
 
                       if (_errorMessage != null) ...[
                         const SizedBox(height: 14),

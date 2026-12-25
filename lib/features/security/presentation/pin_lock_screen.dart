@@ -1,6 +1,3 @@
-import '../../../core/services/total_reset_service.dart';
-import '../../../core/widgets/widgets.dart';
-import 'create_pin_screen.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,10 +6,17 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/app_state_provider.dart';
+import '../../../core/services/security_service.dart';
+import '../../../core/services/total_reset_service.dart';
 import '../../../core/widgets/numeric_keypad.dart';
+import '../../../core/widgets/widgets.dart';
+import 'create_pin_screen.dart';
 
 class PinLockScreen extends ConsumerStatefulWidget {
-  const PinLockScreen({super.key});
+  const PinLockScreen({super.key, this.next = '/beranda'});
+
+  /// Halaman yang dibuka setelah PIN benar, jika tidak ada halaman di bawahnya.
+  final String next;
 
   @override
   ConsumerState<PinLockScreen> createState() => _PinLockScreenState();
@@ -22,12 +26,12 @@ class _PinLockScreenState extends ConsumerState<PinLockScreen> {
   String _enteredPin = '';
   String? _errorMessage;
   Timer? _countdownTimer;
-  int _lockoutSeconds = 0;
+  bool _isLockedOut = false;
 
   @override
   void initState() {
     super.initState();
-    _checkLockoutStatus();
+    _prepare();
   }
 
   @override
@@ -36,103 +40,125 @@ class _PinLockScreenState extends ConsumerState<PinLockScreen> {
     super.dispose();
   }
 
-  void _checkLockoutStatus() {
+  Future<void> _prepare() async {
     final security = ref.read(securityServiceProvider);
-    if (security.isLockedOut) {
-      _startLockoutCountdown(security.lockoutSecondsRemaining);
+    try {
+      if (!await security.isPinConfigured()) {
+        await _openWithoutPin();
+        return;
+      }
+    } catch (_) {
+      // Pesannya baru ditampilkan jika PIN juga gagal diperiksa
+    }
+    await security.ready;
+    if (mounted && security.isLockedOut) _startLockoutCountdown();
+  }
+
+  /// PIN yang tersimpan bisa hilang, misalnya setelah data dipindah ke HP baru.
+  /// Tanpa ini pengguna terkunci selamanya dari catatannya sendiri.
+  Future<void> _openWithoutPin() async {
+    await ref.read(isPinEnabledProvider.notifier).setEnabled(false);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('PIN Anda tidak ditemukan di HP ini, jadi kuncinya '
+            'dimatikan. Buat PIN baru di Pengaturan.'),
+        duration: Duration(seconds: 8),
+      ),
+    );
+    _unlock();
+  }
+
+  void _unlock() {
+    ref.read(isAppLockedProvider.notifier).state = false;
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(widget.next);
     }
   }
 
-  void _startLockoutCountdown(int seconds) {
+  void _startLockoutCountdown() {
+    _countdownTimer?.cancel();
+    _countdownTimer =
+        Timer.periodic(const Duration(seconds: 1), (_) => _updateLockout());
+    _updateLockout();
+  }
+
+  void _updateLockout() {
+    final seconds = ref.read(securityServiceProvider).lockoutSecondsRemaining;
     setState(() {
-      _lockoutSeconds = seconds > 0 ? seconds : 30;
+      _isLockedOut = seconds > 0;
       _enteredPin = '';
       _errorMessage =
-          'Terlalu banyak percobaan salah. Coba lagi dalam $_lockoutSeconds detik.';
+          _isLockedOut ? SecurityService.lockoutMessage(seconds) : null;
     });
-
-    _countdownTimer?.cancel();
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) return;
-      setState(() {
-        if (_lockoutSeconds > 1) {
-          _lockoutSeconds--;
-          _errorMessage =
-              'Terlalu banyak percobaan salah. Coba lagi dalam $_lockoutSeconds detik.';
-        } else {
-          _lockoutSeconds = 0;
-          _errorMessage = null;
-          timer.cancel();
-          final security = ref.read(securityServiceProvider);
-          security.resetFailedAttempts();
-        }
-      });
-    });
+    if (!_isLockedOut) _countdownTimer?.cancel();
   }
 
   void _onDigitPressed(String digit) {
-    if (_lockoutSeconds > 0) return;
+    if (_isLockedOut || _enteredPin.length >= 4) return;
 
-    if (_enteredPin.length < 4) {
-      setState(() {
-        _enteredPin += digit;
-        _errorMessage = null;
-      });
-
-      if (_enteredPin.length == 4) {
-        _verifyPin();
-      }
-    }
+    setState(() {
+      _enteredPin += digit;
+      _errorMessage = null;
+    });
+    if (_enteredPin.length == 4) _verifyPin();
   }
 
   void _onBackspacePressed() {
-    if (_lockoutSeconds > 0) return;
+    // PIN yang sudah lengkap sedang diperiksa
+    if (_isLockedOut || _enteredPin.isEmpty || _enteredPin.length == 4) return;
 
-    if (_enteredPin.isNotEmpty) {
-      setState(() {
-        _enteredPin = _enteredPin.substring(0, _enteredPin.length - 1);
-        _errorMessage = null;
-      });
-    }
+    setState(() {
+      _enteredPin = _enteredPin.substring(0, _enteredPin.length - 1);
+      _errorMessage = null;
+    });
   }
 
   Future<void> _verifyPin() async {
     final security = ref.read(securityServiceProvider);
-    final isValid = await security.verifyPin(_enteredPin);
+    String? error;
+    try {
+      if (!await security.verifyPin(_enteredPin)) {
+        error = security.wrongPinMessage;
+      }
+    } catch (e) {
+      error = 'PIN tidak bisa diperiksa. Coba lagi. ($e)';
+    }
+    if (!mounted) return;
 
-    if (isValid) {
-      ref.read(isAppLockedProvider.notifier).state = false;
-      if (mounted) {
-        if (context.canPop()) {
-          context.pop();
-        } else {
-          context.go('/beranda');
-        }
-      }
+    if (error == null) {
+      _unlock();
+    } else if (security.isLockedOut) {
+      _startLockoutCountdown();
     } else {
-      if (security.isLockedOut) {
-        _startLockoutCountdown(security.lockoutSecondsRemaining);
-      } else {
-        setState(() {
-          final attemptsLeft = 5 - security.failedAttempts;
-          _errorMessage =
-              'PIN salah! Sisa percobaan: $attemptsLeft kali.';
-          _enteredPin = '';
-        });
-      }
+      setState(() {
+        _errorMessage = error;
+        _enteredPin = '';
+      });
     }
   }
 
   // Dialog Lupa PIN: Pertanyaan Pemulihan & Reset Total
   Future<void> _handleForgotPin() async {
-    final security = ref.read(securityServiceProvider);
-    final questions = await security.getRecoveryQuestions();
+    final List<String>? questions;
+    try {
+      questions =
+          await ref.read(securityServiceProvider).getRecoveryQuestions();
+    } catch (e) {
+      // Jangan menawarkan hapus data hanya karena pertanyaannya gagal dibaca
+      if (mounted) {
+        setState(() => _errorMessage =
+            'Pertanyaan pemulihan tidak bisa dibaca. Coba lagi. ($e)');
+      }
+      return;
+    }
+    if (!mounted) return;
 
-    if (questions != null && questions.length >= 2) {
-      if (!mounted) return;
+    if (questions != null) {
       await _showAnswerRecoveryDialog(questions);
     } else {
-      if (!mounted) return;
       await _showResetConfirmationFlow();
     }
   }
@@ -248,39 +274,36 @@ class _PinLockScreenState extends ConsumerState<PinLockScreen> {
                         final messenger = ScaffoldMessenger.of(context);
                         final nav = Navigator.of(context);
                         final security = ref.read(securityServiceProvider);
-                        final isValid = await security.verifyRecoveryAnswers(a1: ans1, a2: ans2);
-
-                        if (isValid) {
-                          if (ctx.mounted) Navigator.pop(ctx);
-                          if (mounted) {
-                            messenger.showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Jawaban benar! Silakan buat PIN baru.',
-                                  style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600),
-                                ),
-                                backgroundColor: AppColors.income,
-                                behavior: SnackBarBehavior.floating,
-                              ),
-                            );
-                            nav.push(
-                              MaterialPageRoute(
-                                builder: (_) => const CreatePinScreen(isChangingPin: true),
-                              ),
-                            );
+                        String? error;
+                        try {
+                          if (!await security.verifyRecoveryAnswers(a1: ans1, a2: ans2)) {
+                            error = security.wrongAnswerMessage;
                           }
-                        } else {
-                          if (security.isRecoveryLockedOut) {
-                            if (ctx.mounted) Navigator.pop(ctx);
-                            _startLockoutCountdown(30);
-                            await _showHardForgotDialog();
-                          } else {
-                            final attemptsLeft = 5 - security.failedRecoveryAttempts;
-                            setModalState(() {
-                              errorText = 'Jawaban salah! Sisa percobaan: $attemptsLeft kali.';
-                            });
-                          }
+                        } catch (e) {
+                          error = 'Jawaban tidak bisa diperiksa. Coba lagi. ($e)';
                         }
+                        if (!ctx.mounted) return;
+                        if (error != null) {
+                          setModalState(() => errorText = error);
+                          return;
+                        }
+
+                        Navigator.pop(ctx);
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Jawaban benar! Silakan buat PIN baru.',
+                              style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600),
+                            ),
+                            backgroundColor: AppColors.income,
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                        nav.push(
+                          MaterialPageRoute(
+                            builder: (_) => const CreatePinScreen(isChangingPin: true),
+                          ),
+                        );
                       },
                     ),
                     const SizedBox(height: 12),
@@ -310,36 +333,6 @@ class _PinLockScreenState extends ConsumerState<PinLockScreen> {
     );
   }
 
-  Future<void> _showHardForgotDialog() async {
-    await showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Batas Percobaan Habis'),
-        content: const Text(
-          'Anda telah salah menjawab pemulihan 5 kali. Silakan tunggu 30 detik atau lakukan Reset Total.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Tunggu'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.expense,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () {
-              Navigator.pop(ctx);
-              _showResetConfirmationFlow();
-            },
-            child: const Text('Hapus Semua Data'),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _showResetConfirmationFlow() async {
     final step1 = await showDialog<bool>(
       context: context,
@@ -358,9 +351,11 @@ class _PinLockScreenState extends ConsumerState<PinLockScreen> {
         content: Text(
           'SEMUA DATA AKAN HILANG PERMANEN DAN TIDAK BISA DIKEMBALIKAN:\n\n'
           '• Semua transaksi dan riwayat\n'
-          '• Akun saldo, tabungan, dan target impian\n'
+          '• Saldo, tabungan, dan target impian\n'
+          '• Salinan Otomatis di dalam aplikasi\n'
           '• Seluruh pengaturan dan PIN keamanan\n\n'
-          'Aplikasi akan dikembalikan ke kondisi awal seperti baru diinstal.',
+          'Berkas cadangan yang sudah Anda simpan di luar aplikasi tidak ikut '
+          'terhapus dan bisa dipulihkan setelah ini.',
           style: GoogleFonts.plusJakartaSans(fontSize: 13, height: 1.5),
         ),
         actions: [
@@ -507,38 +502,7 @@ class _PinLockScreenState extends ConsumerState<PinLockScreen> {
                         ),
                         const SizedBox(height: 24),
 
-                        // 4 Indikator Kotak PIN Neo-Brutalisme
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: List.generate(4, (index) {
-                            final isFilled = index < _enteredPin.length;
-                            return AnimatedContainer(
-                              duration: const Duration(milliseconds: 150),
-                              margin: const EdgeInsets.symmetric(horizontal: 8),
-                              width: 22,
-                              height: 22,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(5),
-                                color: isFilled
-                                    ? AppColors.primary
-                                    : (isDark ? AppColors.darkCard : Colors.white),
-                                border: Border.all(
-                                  color: AppColors.borderFor(isDark),
-                                  width: 1.8,
-                                ),
-                                boxShadow: isFilled
-                                    ? [
-                                        BoxShadow(
-                                          color: AppColors.shadowFor(isDark),
-                                          offset: const Offset(2, 2),
-                                          blurRadius: 0,
-                                        ),
-                                      ]
-                                    : null,
-                              ),
-                            );
-                          }),
-                        ),
+                        PinIndicator(filled: _enteredPin.length),
 
                         if (_errorMessage != null) ...[
                           const SizedBox(height: 14),
@@ -560,7 +524,7 @@ class _PinLockScreenState extends ConsumerState<PinLockScreen> {
 
                         // Keypad Angka
                         NumericKeypad(
-                          enabled: _lockoutSeconds == 0,
+                          enabled: !_isLockedOut,
                           onDigitPressed: _onDigitPressed,
                           onBackspacePressed: _onBackspacePressed,
                         ),

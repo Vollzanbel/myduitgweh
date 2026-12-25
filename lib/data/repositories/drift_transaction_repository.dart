@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
+import '../database/row_mapping.dart';
 import '../models/saving_goal_model.dart';
 import '../models/transaction_model.dart';
 import 'category_repository.dart';
@@ -24,41 +25,9 @@ class DriftTransactionRepository implements TransactionRepository {
         _savingGoalRepository = savingGoalRepository,
         _categoryRepository = categoryRepository;
 
-  TransactionItem _toItem(Transaction t) {
-    return TransactionItem(
-      id: t.id,
-      type: t.type,
-      amount: t.amount,
-      categoryId: t.categoryId,
-      walletId: t.walletId,
-      date: t.date,
-      note: t.note,
-      ledger: t.ledger,
-      goalId: t.goalId,
-      transferPartnerId: t.transferPartnerId,
-      createdAt: t.createdAt,
-    );
-  }
-
   @override
   Future<int> insertTransaction(TransactionItem transaction) async {
-    return await db.into(db.transactions).insert(
-          TransactionsCompanion(
-            id: transaction.id != null
-                ? Value(transaction.id!)
-                : const Value.absent(),
-            type: Value(transaction.type),
-            amount: Value(transaction.amount),
-            categoryId: Value(transaction.categoryId),
-            walletId: Value(transaction.walletId),
-            date: Value(transaction.date),
-            note: Value(transaction.note),
-            ledger: Value(transaction.ledger),
-            goalId: Value(transaction.goalId),
-            transferPartnerId: Value(transaction.transferPartnerId),
-            createdAt: Value(transaction.createdAt),
-          ),
-        );
+    return await db.into(db.transactions).insert(transaction.toCompanion());
   }
 
   @override
@@ -149,7 +118,7 @@ class DriftTransactionRepository implements TransactionRepository {
               t.date.equals(tx.date) &
               t.transferPartnerId.isNull()))
         .getSingleOrNull();
-    return row != null ? _toItem(row) : null;
+    return row?.toItem();
   }
 
   @override
@@ -157,7 +126,7 @@ class DriftTransactionRepository implements TransactionRepository {
     final row = await (db.select(db.transactions)
           ..where((t) => t.id.equals(id)))
         .getSingleOrNull();
-    return row != null ? _toItem(row) : null;
+    return row?.toItem();
   }
 
   @override
@@ -165,14 +134,14 @@ class DriftTransactionRepository implements TransactionRepository {
     final query = db.select(db.transactions)
       ..orderBy([(t) => OrderingTerm.desc(t.date)]);
     final rows = await query.get();
-    return rows.map(_toItem).toList();
+    return rows.map((t) => t.toItem()).toList();
   }
 
   @override
   Stream<List<TransactionItem>> watchAllTransactions() {
     final query = db.select(db.transactions)
       ..orderBy([(t) => OrderingTerm.desc(t.date)]);
-    return query.watch().map((rows) => rows.map(_toItem).toList());
+    return query.watch().map((rows) => rows.map((t) => t.toItem()).toList());
   }
 
   @override
@@ -183,7 +152,7 @@ class DriftTransactionRepository implements TransactionRepository {
       query.where((t) => t.ledger.equals(ledger));
     }
     final rows = await query.get();
-    return rows.map(_toItem).toList();
+    return rows.map((t) => t.toItem()).toList();
   }
 
   @override
@@ -193,7 +162,7 @@ class DriftTransactionRepository implements TransactionRepository {
     if (ledger != null && ledger != 'all') {
       query.where((t) => t.ledger.equals(ledger));
     }
-    return query.watch().map((rows) => rows.map(_toItem).toList());
+    return query.watch().map((rows) => rows.map((t) => t.toItem()).toList());
   }
 
   @override
@@ -211,7 +180,7 @@ class DriftTransactionRepository implements TransactionRepository {
       query.where((t) => t.ledger.equals(ledger));
     }
     final rows = await query.get();
-    return rows.map(_toItem).toList();
+    return rows.map((t) => t.toItem()).toList();
   }
 
   @override
@@ -228,7 +197,7 @@ class DriftTransactionRepository implements TransactionRepository {
     if (ledger != null && ledger != 'all') {
       query.where((t) => t.ledger.equals(ledger));
     }
-    return query.watch().map((rows) => rows.map(_toItem).toList());
+    return query.watch().map((rows) => rows.map((t) => t.toItem()).toList());
   }
 
   @override
@@ -725,10 +694,5 @@ class DriftTransactionRepository implements TransactionRepository {
         }
       }
     });
-  }
-
-  @override
-  void clearAll() {
-    db.delete(db.transactions).go();
   }
 }

@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:myduitgweh/core/constants/category_constants.dart';
 import 'package:myduitgweh/core/providers/app_state_provider.dart';
+import 'package:myduitgweh/core/services/backup_parser.dart';
 import 'package:myduitgweh/core/services/backup_service.dart';
 import 'package:myduitgweh/core/services/preferences_service.dart';
 import 'package:myduitgweh/data/database/app_database.dart';
@@ -25,6 +26,8 @@ import 'package:myduitgweh/data/repositories/transaction_repository.dart';
 import 'package:myduitgweh/data/repositories/wallet_repository.dart';
 import 'package:myduitgweh/features/home/providers/home_overview_provider.dart';
 import 'package:myduitgweh/features/transactions/presentation/add_transaction_screen.dart';
+
+import 'test_helpers.dart';
 
 /// Id kategori bernama kembar ("Lainnya" & "Gaji") yang dihapus migrasi v7 lama.
 const _lostIds = [9, 11, 14, 20, 21, 28, 31, 33];
@@ -47,12 +50,19 @@ class _Env {
   );
 
   Future<BackupService> backup() async => BackupService(
-        walletRepo: wallets,
-        categoryRepo: categories,
-        goalRepo: goals,
-        txRepo: txs,
+        db: db,
         prefs: await PreferencesService.create(),
+        copies: temporaryCopies(),
       );
+
+  /// Mencadangkan data saat ini lalu langsung memulihkannya.
+  Future<BackupContents> exportThenRestore() async {
+    final service = await backup();
+    final contents =
+        BackupParser.parse((await service.createBackup()).json);
+    await service.restore(contents);
+    return contents;
+  }
 
   Future<int> addGoal([String name = 'Laptop']) => goals.insertSavingGoal(
         SavingGoalItem(name: name, targetAmount: 10000000, walletId: 1),
@@ -103,18 +113,16 @@ void main() {
           goalId: goalId, amount: 200000, sourceWalletId: 1, date: _date);
 
       Future<Map<String, dynamic>> export() async {
-        final json = await (await env.backup()).createBackupJson();
+        final json = (await (await env.backup()).createBackup()).json;
         return (jsonDecode(json) as Map<String, dynamic>)
           ..remove('createdAt')
           ..remove('preferences');
       }
 
       final before = await export();
-      final backup = await env.backup();
-      final result = await backup.restoreBackup(await backup.createBackupJson());
+      final restored = await env.exportThenRestore();
 
-      expect(result.success, isTrue);
-      expect(result.skippedCount, 0);
+      expect(restored.skippedReasons, isEmpty);
       expect(await export(), equals(before));
       expect(await env.balance('daily'), 1300000);
     });
@@ -126,8 +134,7 @@ void main() {
       await env.wallets
           .updateWallet(wallet.copyWith(type: 'cash', initialBalance: 75000));
 
-      final backup = await env.backup();
-      await backup.restoreBackup(await backup.createBackupJson());
+      await env.exportThenRestore();
 
       expect(await env.wallets.getAllWallets(), hasLength(3));
       expect(await env.balance('balance'), 75000);
@@ -145,7 +152,7 @@ void main() {
             'initial_balance': initial,
             'created_at': '2026-10-01T08:00:00.000',
           };
-      final result = await (await env.backup()).restoreBackup(jsonEncode({
+      final contents = BackupParser.parse(jsonEncode({
         'appName': 'MyDuitGweh',
         'backupVersion': 2,
         'wallets': [
@@ -178,9 +185,9 @@ void main() {
         ],
       }));
 
-      expect(result.success, isTrue);
-      expect(result.restoredTransactions, 1);
-      expect(result.skippedCount, 0);
+      await (await env.backup()).restore(contents);
+      expect(contents.skippedReasons, isEmpty);
+      expect(await env.txs.getAllTransactions(), hasLength(1));
       expect(await env.balance('daily'), 100000);
       expect(await env.balance('balance'), 550000);
     });
@@ -193,8 +200,7 @@ void main() {
         await env.txs.depositToGoal(
             goalId: goalId, amount: 50000, sourceWalletId: 1, date: _date);
       }
-      final backup = await env.backup();
-      await backup.restoreBackup(await backup.createBackupJson());
+      await env.exportThenRestore();
 
       final deposit = (await env.txs.getTransactionsByLedger('goal')).first;
       expect(await env.txs.deleteTransaction(deposit.id!), 2);
@@ -212,8 +218,7 @@ void main() {
         await env.categories.deleteCategory(id);
       }
 
-      final backup = await env.backup();
-      await backup.restoreBackup(await backup.createBackupJson());
+      await env.exportThenRestore();
 
       expect(await env.categories.getAllCategories(),
           hasLength(CategoryConstants.allDefaultCategories.length));

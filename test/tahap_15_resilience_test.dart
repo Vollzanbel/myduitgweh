@@ -8,15 +8,17 @@ import 'package:myduitgweh/core/constants/app_labels.dart';
 import 'package:myduitgweh/core/constants/backup_constants.dart';
 import 'package:myduitgweh/core/models/duit_type.dart';
 import 'package:myduitgweh/core/providers/app_state_provider.dart';
+import 'package:myduitgweh/core/services/backup_parser.dart';
 import 'package:myduitgweh/core/services/backup_service.dart';
 import 'package:myduitgweh/core/services/preferences_service.dart';
 import 'package:myduitgweh/data/database/app_database.dart';
 import 'package:myduitgweh/data/models/transaction_model.dart';
 import 'package:myduitgweh/data/models/wallet_model.dart';
-import 'package:myduitgweh/data/repositories/drift_category_repository.dart';
 import 'package:myduitgweh/data/repositories/drift_saving_goal_repository.dart';
 import 'package:myduitgweh/data/repositories/drift_transaction_repository.dart';
 import 'package:myduitgweh/data/repositories/drift_wallet_repository.dart';
+
+import 'test_helpers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -24,7 +26,6 @@ void main() {
   group('Tahap 15: Database Persisten, Backup v2, & Fitur Resiliensi Tests', () {
     late AppDatabase db;
     late DriftWalletRepository walletRepo;
-    late DriftCategoryRepository categoryRepo;
     late DriftSavingGoalRepository goalRepo;
     late DriftTransactionRepository txRepo;
     late SharedPreferences sharedPrefs;
@@ -38,7 +39,6 @@ void main() {
       // Gunakan in-memory database drift untuk isolasi pengujian yang cepat
       db = AppDatabase(NativeDatabase.memory());
       walletRepo = DriftWalletRepository(db);
-      categoryRepo = DriftCategoryRepository(db);
       goalRepo = DriftSavingGoalRepository(db);
       txRepo = DriftTransactionRepository(
         db,
@@ -93,11 +93,9 @@ void main() {
       expect(BackupConstants.currentBackupVersion, greaterThanOrEqualTo(2));
 
       final backupService = BackupService(
-        walletRepo: walletRepo,
-        categoryRepo: categoryRepo,
-        goalRepo: goalRepo,
-        txRepo: txRepo,
+        db: db,
         prefs: prefsService,
+        copies: temporaryCopies(),
       );
 
       // Simulasikan file cadangan v1 (tanpa hideBalance map dan tanpa userName)
@@ -122,11 +120,9 @@ void main() {
       };
 
       final jsonString = jsonEncode(v1Json);
-      final restoreResult = await backupService.restoreBackup(jsonString);
+      await backupService.restore(BackupParser.parse(jsonString));
 
       // Pastikan pulihkan berhasil dan data termigrasi dengan aman ke format terbaru
-      expect(restoreResult.success, isTrue);
-      expect(restoreResult.restoredWallets, greaterThanOrEqualTo(1));
 
       // Cek dompet berhasil terisi dari cadangan
       final dailyWallets = await walletRepo.getWalletsByLedger('daily');

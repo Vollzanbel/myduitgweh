@@ -4,14 +4,18 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:myduitgweh/core/providers/app_state_provider.dart';
+import 'package:myduitgweh/core/providers/backup_providers.dart';
 import 'package:myduitgweh/core/services/preferences_service.dart';
 import 'package:myduitgweh/core/services/security_service.dart';
+import 'package:myduitgweh/data/repositories/providers.dart';
 import 'package:myduitgweh/features/onboarding/presentation/onboarding_guide_screen.dart';
 import 'package:myduitgweh/features/onboarding/presentation/pin_choice_screen.dart';
 import 'package:myduitgweh/features/onboarding/presentation/welcome_name_screen.dart';
 import 'package:myduitgweh/features/security/presentation/create_pin_screen.dart';
 import 'package:myduitgweh/features/security/presentation/pin_lock_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'test_helpers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -283,6 +287,8 @@ void main() {
           overrides: [
             preferencesServiceProvider.overrideWithValue(prefsService),
             securityServiceProvider.overrideWithValue(securityService),
+            appDatabaseProvider.overrideWithValue(memoryDatabase()),
+            localCopiesProvider.overrideWithValue(temporaryCopies()),
           ],
           child: MaterialApp.router(
             routerConfig: router,
@@ -337,12 +343,14 @@ void main() {
 
       // Ketuk HAPUS SEMUA DATA
       await tester.tap(find.text('HAPUS SEMUA DATA'));
-      await tester.pumpAndSettle();
+      await pumpUntil(
+        tester,
+        () => find.text('Layar Panduan Mock').evaluate().isNotEmpty,
+      );
 
       // Memverifikasi data terhapus dan navigasi ke /panduan
       expect(await securityService.isPinConfigured(), isFalse);
       expect(prefsService.hasSeenOnboarding, isFalse);
-      expect(find.text('Layar Panduan Mock'), findsOneWidget);
     });
   });
 }

@@ -126,6 +126,53 @@ class PreferencesService {
     return _prefs.setString(_keyHistoryFilter, value);
   }
 
+  static const String _keyLastBackupAt = 'last_backup_at';
+  static const String _keyBackupReminderAfter = 'backup_reminder_after';
+  static const String _keyLocalCopyFingerprint = 'local_copy_fingerprint';
+  static const String _keyDownloadCopyEnabled = 'download_copy_enabled';
+  static const String _keyDownloadCopyFingerprint = 'download_copy_fingerprint';
+
+  DateTime? _readDate(String key) {
+    final millis = _prefs.getInt(key);
+    return millis == null ? null : DateTime.fromMillisecondsSinceEpoch(millis);
+  }
+
+  /// Kapan data terakhir tersimpan di luar aplikasi (manual maupun otomatis).
+  DateTime? get lastBackupAt => _readDate(_keyLastBackupAt);
+
+  Future<bool> setLastBackupAt(DateTime value) {
+    return _prefs.setInt(_keyLastBackupAt, value.millisecondsSinceEpoch);
+  }
+
+  /// Pengingat cadangan di Beranda tidak ditampilkan sebelum waktu ini.
+  DateTime? get backupReminderAfter => _readDate(_keyBackupReminderAfter);
+
+  Future<bool> setBackupReminderAfter(DateTime value) {
+    return _prefs.setInt(_keyBackupReminderAfter, value.millisecondsSinceEpoch);
+  }
+
+  /// Sidik data pada salinan internal terakhir, untuk mengenali perubahan.
+  String? get localCopyFingerprint => _prefs.getString(_keyLocalCopyFingerprint);
+
+  Future<bool> setLocalCopyFingerprint(String value) {
+    return _prefs.setString(_keyLocalCopyFingerprint, value);
+  }
+
+  /// Salin otomatis ke folder Download, dipilih sendiri oleh pengguna.
+  bool get isDownloadCopyEnabled =>
+      _prefs.getBool(_keyDownloadCopyEnabled) ?? false;
+
+  Future<bool> setDownloadCopyEnabled(bool value) {
+    return _prefs.setBool(_keyDownloadCopyEnabled, value);
+  }
+
+  String? get downloadCopyFingerprint =>
+      _prefs.getString(_keyDownloadCopyFingerprint);
+
+  Future<bool> setDownloadCopyFingerprint(String value) {
+    return _prefs.setString(_keyDownloadCopyFingerprint, value);
+  }
+
   Future<bool> clearAll() {
     return _prefs.clear();
   }

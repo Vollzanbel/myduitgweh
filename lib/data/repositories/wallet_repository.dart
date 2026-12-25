@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../database/data_repair.dart';
 import '../database/initial_data.dart';
 import '../models/wallet_model.dart';
 
@@ -14,8 +15,6 @@ abstract class WalletRepository {
   Stream<List<WalletItem>> watchWalletsByLedger(String ledger);
   Future<WalletItem> getOrCreateInternalWallet(String ledger);
   Future<void> ensureInternalWallets();
-  void clearAll();
-  void resetToInitial();
 }
 
 class InMemoryWalletRepository implements WalletRepository {
@@ -105,24 +104,9 @@ class InMemoryWalletRepository implements WalletRepository {
     final list = await getWalletsByLedger(ledger);
     if (list.isNotEmpty) return list.first;
 
-    String name;
-    switch (ledger) {
-      case 'daily':
-        name = 'Uang Utama';
-        break;
-      case 'balance':
-        name = 'Duit Saldo';
-        break;
-      case 'saving':
-        name = 'Duit Tabungan';
-        break;
-      default:
-        name = 'Duit $ledger';
-    }
-
     final id = await insertWallet(
       WalletItem(
-        name: name,
+        name: DataRepair.internalWalletName(ledger),
         type: ledger,
         ledger: ledger,
         initialBalance: 0,
@@ -134,27 +118,9 @@ class InMemoryWalletRepository implements WalletRepository {
 
   @override
   Future<void> ensureInternalWallets() async {
-    for (final l in ['daily', 'balance', 'saving']) {
+    for (final l in DataRepair.internalLedgers) {
       await getOrCreateInternalWallet(l);
     }
-  }
-
-  @override
-  void clearAll() {
-    _wallets.clear();
-    _notify();
-  }
-
-  @override
-  void resetToInitial() {
-    _wallets.clear();
-    for (final w in InitialData.defaultWallets) {
-      _wallets[w.id ?? _nextId] = w;
-      if ((w.id ?? 0) >= _nextId) {
-        _nextId = (w.id ?? 0) + 1;
-      }
-    }
-    _notify();
   }
 
   void dispose() {

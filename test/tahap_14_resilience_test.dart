@@ -6,16 +6,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:myduitgweh/core/models/duit_type.dart';
 import 'package:myduitgweh/core/providers/app_state_provider.dart';
+import 'package:myduitgweh/core/providers/backup_providers.dart';
+import 'package:myduitgweh/core/services/local_copies.dart';
 import 'package:myduitgweh/core/services/preferences_service.dart';
 import 'package:myduitgweh/core/services/security_service.dart';
 import 'package:myduitgweh/core/services/total_reset_service.dart';
 import 'package:myduitgweh/core/widgets/atur_saldo_sheet.dart';
 import 'package:myduitgweh/core/widgets/money_text.dart';
-import 'package:myduitgweh/data/repositories/category_repository.dart';
+import 'package:myduitgweh/data/models/transaction_model.dart';
+import 'package:myduitgweh/data/repositories/drift_transaction_repository.dart';
 import 'package:myduitgweh/data/repositories/providers.dart';
-import 'package:myduitgweh/data/repositories/saving_goal_repository.dart';
-import 'package:myduitgweh/data/repositories/transaction_repository.dart';
 import 'package:myduitgweh/data/repositories/wallet_repository.dart';
+
+import 'test_helpers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -24,9 +27,6 @@ void main() {
     late PreferencesService prefsService;
     late SecurityService securityService;
     late InMemoryWalletRepository walletRepo;
-    late InMemoryCategoryRepository categoryRepo;
-    late InMemorySavingGoalRepository goalRepo;
-    late InMemoryTransactionRepository txRepo;
 
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
@@ -36,21 +36,9 @@ void main() {
       securityService = SecurityService(storage: const FlutterSecureStorage());
 
       walletRepo = InMemoryWalletRepository(seedInitialData: true);
-      categoryRepo = InMemoryCategoryRepository(seedInitialData: true);
-      goalRepo = InMemorySavingGoalRepository(seedInitialData: false);
-      txRepo = InMemoryTransactionRepository(
-        walletRepository: walletRepo,
-        savingGoalRepository: goalRepo,
-        categoryRepository: categoryRepo,
-      );
     });
 
-    tearDown(() {
-      walletRepo.dispose();
-      categoryRepo.dispose();
-      goalRepo.dispose();
-      txRepo.dispose();
-    });
+    tearDown(() => walletRepo.dispose());
 
     // (a) Sembunyikan saldo tersimpan dan terbaca kembali
     test('a. Sembunyikan saldo tersimpan dan terbaca kembali di preferences & provider', () async {
@@ -180,14 +168,25 @@ void main() {
       expect(prefsService.userName, 'Rafi');
       expect(await securityService.isPinConfigured(), isTrue);
 
+      final db = memoryDatabase();
+      final copies = temporaryCopies();
+      await DriftTransactionRepository(db).insertTransaction(TransactionItem(
+        type: 'expense',
+        amount: 20000,
+        categoryId: 1,
+        walletId: 1,
+        date: DateTime.now(),
+        createdAt: DateTime.now(),
+      ));
+      await tester
+          .runAsync(() => copies.save(LocalCopyKind.daily, '{"isi":"rahasia"}'));
+
       final container = ProviderContainer(
         overrides: [
           preferencesServiceProvider.overrideWithValue(prefsService),
           securityServiceProvider.overrideWithValue(securityService),
-          walletRepositoryProvider.overrideWithValue(walletRepo),
-          categoryRepositoryProvider.overrideWithValue(categoryRepo),
-          savingGoalRepositoryProvider.overrideWithValue(goalRepo),
-          transactionRepositoryProvider.overrideWithValue(txRepo),
+          appDatabaseProvider.overrideWithValue(db),
+          localCopiesProvider.overrideWithValue(copies),
         ],
       );
       addTearDown(container.dispose);
@@ -214,10 +213,15 @@ void main() {
       );
 
       await tester.tap(find.text('Reset Button'));
-      await tester.pumpAndSettle();
+      await pumpUntil(tester, () => prefsService.userName.isEmpty);
+
+      // Verifikasi data keuangan dan salinan internalnya hilang
+      final data = await db.readAll();
+      expect(data.isEmpty, isTrue);
+      expect(data.wallets, hasLength(3));
+      expect(await tester.runAsync(copies.list), isEmpty);
 
       // Verifikasi semua preferences kosong/kembali ke default
-      expect(prefsService.userName, isEmpty);
       expect(prefsService.isPinEnabled, isFalse);
       expect(prefsService.isBalanceHidden, isFalse);
       expect(prefsService.historyFilter, 'daily');
